@@ -9,7 +9,18 @@ import {
   deletePushSubscription,
 } from "@/lib/actions/push";
 
-const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+// The VAPID public key is served by the send-push edge function (single source
+// of truth — it self-provisions the keypair), so the browser fetches it at
+// subscribe time rather than depending on a build-time env var.
+async function fetchVapidPublicKey(): Promise<string> {
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!base) throw new Error("Push isn't configured");
+  const res = await fetch(`${base}/functions/v1/send-push`);
+  if (!res.ok) throw new Error("Couldn't load the push key");
+  const { publicKey } = (await res.json()) as { publicKey?: string };
+  if (!publicKey) throw new Error("Push key unavailable");
+  return publicKey;
+}
 
 function urlBase64ToUint8Array(base64: string): Uint8Array {
   const padding = "=".repeat((4 - (base64.length % 4)) % 4);
@@ -32,8 +43,7 @@ export function PushToggle() {
       typeof window !== "undefined" &&
       "serviceWorker" in navigator &&
       "PushManager" in window &&
-      "Notification" in window &&
-      !!VAPID_PUBLIC_KEY;
+      "Notification" in window;
     if (!supported) {
       setState("unsupported");
       return;
@@ -56,10 +66,11 @@ export function PushToggle() {
         setState(permission === "denied" ? "denied" : "ready");
         return;
       }
+      const publicKey = await fetchVapidPublicKey();
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY!) as BufferSource,
+        applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource,
       });
       const json = sub.toJSON() as {
         endpoint?: string;
