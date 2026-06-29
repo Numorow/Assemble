@@ -31,3 +31,9 @@ export const TIMESHEET_STATUS_STYLES: Record<TimesheetStatus, string> = {
   locked: "bg-success/10 text-success",
   rejected: "bg-destructive/10 text-destructive",
 };
+
+/** Matches the timesheets UPDATE RLS (has_role([super_admin,admin,payroll])). */
+export const TIMESHEET_MANAGER_ROLES = ["super_admin", "admin", "payroll"] as const;
+
+/** Statuses an admin/payroll can still act on (not finalised). */
+export const TIMESHEET_FINAL_STATUSES: TimesheetStatus[] = ["exported", "locked"];

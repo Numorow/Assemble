@@ -1368,6 +1368,10 @@ export type Database = {
         }
         Returns: Database["public"]["Tables"]["clock_entries"]["Row"]
       }
+      confirm_timesheet: {
+        Args: { p_timesheet_id: string }
+        Returns: Database["public"]["Tables"]["timesheets"]["Row"]
+      }
       current_employee_id: { Args: never; Returns: string }
       has_role: {
         Args: { roles: Database["public"]["Enums"]["user_role"][] }
