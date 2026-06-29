@@ -74,7 +74,7 @@ export function InviteEmployeeDialog({
       toast.error(res.error);
       return;
     }
-    toast.success(`${form.fullName} invited`);
+    toast.success(`${form.fullName} added`);
     setLink(res.onboardingLink ?? null);
     if (!res.onboardingLink) {
       setOpen(false);
@@ -101,17 +101,18 @@ export function InviteEmployeeDialog({
       <DialogTrigger asChild>
         <Button>
           <UserPlus className="mr-2 h-4 w-4" />
-          Invite employee
+          Add employee
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         {link ? (
           <>
             <DialogHeader>
-              <DialogTitle>Invitation created</DialogTitle>
+              <DialogTitle>Employee added</DialogTitle>
               <DialogDescription>
-                Send this secure onboarding link to {form.fullName}. They&apos;ll
-                set a password and finish their profile.
+                Share this secure login link with {form.fullName} so they can set
+                a password and finish onboarding. Optional — you can send it
+                whenever you&apos;re ready.
               </DialogDescription>
             </DialogHeader>
             <div className="flex items-center gap-2">
@@ -138,9 +139,10 @@ export function InviteEmployeeDialog({
         ) : (
           <form onSubmit={submit}>
             <DialogHeader>
-              <DialogTitle>Invite employee</DialogTitle>
+              <DialogTitle>Add employee</DialogTitle>
               <DialogDescription>
-                Create an invited crew account. They receive a link to onboard.
+                Add a crew member. You&apos;ll get a secure link to share so they
+                can log in and finish onboarding.
               </DialogDescription>
             </DialogHeader>
 
@@ -227,7 +229,7 @@ export function InviteEmployeeDialog({
             <DialogFooter>
               <Button type="submit" disabled={loading}>
                 {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Send invite
+                Add employee
               </Button>
             </DialogFooter>
           </form>

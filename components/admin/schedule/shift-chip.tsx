@@ -4,6 +4,7 @@ import { useDraggable } from "@dnd-kit/core";
 import { Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatAwstTime } from "@/lib/time/awst";
+import { CLOCK_STATUS_DOT, CLOCK_STATUS_LABELS } from "@/lib/constants/shifts";
 import type { ScheduleShift } from "@/lib/queries/schedule";
 
 export function ShiftChip({
@@ -51,9 +52,20 @@ export function ShiftChip({
         <span className="truncate font-medium">
           {formatAwstTime(shift.start_at)}–{formatAwstTime(shift.end_at)}
         </span>
-        {shift.locked && (
-          <Lock className="ml-auto h-2.5 w-2.5 shrink-0 text-muted-foreground" />
-        )}
+        <span className="ml-auto flex shrink-0 items-center gap-1">
+          {shift.clock_status !== "not_started" && (
+            <span
+              title={`Clock: ${CLOCK_STATUS_LABELS[shift.clock_status]}`}
+              className={cn(
+                "h-1.5 w-1.5 rounded-full",
+                CLOCK_STATUS_DOT[shift.clock_status],
+              )}
+            />
+          )}
+          {shift.locked && (
+            <Lock className="h-2.5 w-2.5 text-muted-foreground" />
+          )}
+        </span>
       </div>
       <span className="truncate text-muted-foreground">
         {shift.event?.name ?? "—"}

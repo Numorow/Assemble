@@ -13,13 +13,18 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { ShiftChip } from "./shift-chip";
 import { DayCell } from "./day-cell";
+import { CrewAvatar } from "./crew-avatar";
 import { awstDayKey, moveIsoRangeToDay } from "@/lib/time/awst";
 import {
   computeWarnings,
   worstSeverity,
   type WarningCtx,
 } from "@/lib/scheduling/conflicts";
-import { moveShift, assignEmployee } from "@/app/(admin)/admin/schedule/actions";
+import {
+  moveShift,
+  assignEmployee,
+  duplicateShift,
+} from "@/app/(admin)/admin/schedule/actions";
 import type {
   ScheduleShift,
   ScheduleEmployee,
@@ -66,6 +71,19 @@ export function MonthGrid({
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
   );
   const suppressClick = useRef(false);
+  // Live Shift-key state so a Shift+drag duplicates instead of moving.
+  const dupKeyRef = useRef(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      dupKeyRef.current = e.shiftKey;
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
+    };
+  }, []);
 
   const days = useMemo(() => {
     const [y, m] = monthKey.split("-").map(Number);
@@ -135,9 +153,26 @@ export function MonthGrid({
     const { empId, dayKey } = decodeCell(String(over.id));
     const srcEmp = shift.assigned_employee_id ?? UNASSIGNED;
     const srcDay = awstDayKey(shift.start_at);
-    if (empId === srcEmp && dayKey === srcDay) return;
+    const duplicate = dupKeyRef.current;
+    if (!duplicate && empId === srcEmp && dayKey === srcDay) return;
 
     const newEmp = empId === UNASSIGNED ? null : empId;
+
+    if (duplicate) {
+      void (async () => {
+        const r = await duplicateShift(shiftId, {
+          targetDayKey: dayKey,
+          assignedEmployeeId: newEmp,
+        });
+        if (r.error) toast.error(r.error);
+        else {
+          toast.success("Shift duplicated");
+          router.refresh();
+        }
+      })();
+      return;
+    }
+
     const { start, end } = moveIsoRangeToDay(shift.start_at, shift.end_at, dayKey);
     const prev = shifts;
     setShifts((cur) =>
@@ -207,7 +242,13 @@ export function MonthGrid({
           {/* Rows */}
           {rows.map((row) => (
             <Fragment key={row.empId}>
-              <div className="sticky left-0 z-10 flex items-center border-b border-r bg-card p-2 font-medium">
+              <div className="sticky left-0 z-10 flex items-center gap-2 border-b border-r bg-card p-2 font-medium">
+                {row.employee ? (
+                  <CrewAvatar
+                    name={row.label}
+                    avatarUrl={row.employee.profile?.avatar_url}
+                  />
+                ) : null}
                 <span className="truncate">{row.label}</span>
               </div>
               {days.map((d) => {

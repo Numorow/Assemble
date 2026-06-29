@@ -11,6 +11,7 @@ import {
   Banknote,
   MessageSquare,
   FileText,
+  Settings,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,7 @@ const NAV: NavItem[] = [
   { href: "/admin/payroll", label: "Payroll", icon: Banknote },
   { href: "/admin/chat", label: "Chat", icon: MessageSquare },
   { href: "/admin/audit", label: "Audit", icon: FileText },
+  { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
 export function AdminSidebarNav() {

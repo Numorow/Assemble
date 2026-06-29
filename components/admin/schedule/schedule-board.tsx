@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Plus, Send } from "lucide-react";
+import { ChevronLeft, ChevronRight, ClipboardCopy, Plus, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,6 +19,7 @@ import {
   type ScheduleView,
 } from "@/lib/constants/shifts";
 import { publishShifts } from "@/app/(admin)/admin/schedule/actions";
+import { formatScheduleConfirmations } from "@/lib/scheduling/confirmation";
 import type { WarningCtx } from "@/lib/scheduling/conflicts";
 import type {
   ScheduleShift,
@@ -29,6 +30,7 @@ import type {
 import { MonthGrid } from "./month-grid";
 import { DayView } from "./day-view";
 import { UnfilledView } from "./unfilled-view";
+import { YearView } from "./year-view";
 import { CreateShiftDialog, type CreatePrefill } from "./create-shift-dialog";
 import { EditShiftDialog } from "./edit-shift-dialog";
 
@@ -98,6 +100,16 @@ export function ScheduleBoard({
     go({ month: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}` });
   }
 
+  // The month nav steps by year while the year view is active.
+  const periodLabel = view === "year" ? String(my) : monthLabel;
+  function step(delta: number) {
+    if (view === "year") {
+      go({ month: `${my + delta}-${String(mm).padStart(2, "0")}` });
+    } else {
+      stepMonth(delta);
+    }
+  }
+
   function publishAll() {
     if (!unpublishedIds.length) {
       toast.info("Nothing to publish");
@@ -113,6 +125,18 @@ export function ScheduleBoard({
     });
   }
 
+  function copyConfirmations() {
+    const text = formatScheduleConfirmations(shifts, { publishedOnly: true });
+    if (!text) {
+      toast.info("No published shifts to copy");
+      return;
+    }
+    navigator.clipboard.writeText(text).then(
+      () => toast.success("Confirmations copied"),
+      () => toast.error("Couldn't copy to clipboard"),
+    );
+  }
+
   const openCreate = (prefill?: CreatePrefill) => {
     setCreatePrefill(prefill);
     setCreateOpen(true);
@@ -124,7 +148,7 @@ export function ScheduleBoard({
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Schedule</h1>
           <p className="text-sm text-muted-foreground">
-            Month‑by‑team‑member roster · drag to move (time preserved) · AWST.
+            Month‑by‑team‑member roster · drag to move, hold Shift to duplicate · AWST.
           </p>
         </div>
         {canManage && (
@@ -136,6 +160,10 @@ export function ScheduleBoard({
             >
               <Send className="mr-2 h-4 w-4" />
               Publish{unpublishedIds.length ? ` (${unpublishedIds.length})` : ""}
+            </Button>
+            <Button variant="outline" onClick={copyConfirmations}>
+              <ClipboardCopy className="mr-2 h-4 w-4" />
+              Copy confirmations
             </Button>
             <Button onClick={() => openCreate(undefined)}>
               <Plus className="mr-2 h-4 w-4" />
@@ -166,13 +194,13 @@ export function ScheduleBoard({
 
         {/* Month nav */}
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={() => stepMonth(-1)}>
+          <Button variant="ghost" size="icon" onClick={() => step(-1)}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <span className="min-w-36 text-center text-sm font-medium">
-            {monthLabel}
+            {periodLabel}
           </span>
-          <Button variant="ghost" size="icon" onClick={() => stepMonth(1)}>
+          <Button variant="ghost" size="icon" onClick={() => step(1)}>
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
@@ -221,6 +249,13 @@ export function ScheduleBoard({
           employees={employees}
           canManage={canManage}
           onOpenShift={setEditShift}
+        />
+      )}
+      {view === "year" && (
+        <YearView
+          year={my}
+          shifts={shifts}
+          onOpenMonth={(mk) => go({ view: "month", month: mk })}
         />
       )}
 

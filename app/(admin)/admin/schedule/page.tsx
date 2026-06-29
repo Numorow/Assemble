@@ -41,9 +41,14 @@ export default async function SchedulePage({
 
   const eventId = searchParams.eventId || undefined;
 
-  const nextKey = nextMonthKey(monthKey);
-  const startUtc = awstDateTimeToUtc(`${monthKey}-01`, 0, 0);
-  const endUtc = awstDateTimeToUtc(`${nextKey}-01`, 0, 0);
+  // The year view spans the whole calendar year in one viewport; every other
+  // view stays scoped to the single month.
+  const isYear = view === "year";
+  const year = Number(monthKey.slice(0, 4));
+  const startKey = isYear ? `${year}-01` : monthKey;
+  const endKey = isYear ? `${year + 1}-01` : nextMonthKey(monthKey);
+  const startUtc = awstDateTimeToUtc(`${startKey}-01`, 0, 0);
+  const endUtc = awstDateTimeToUtc(`${endKey}-01`, 0, 0);
 
   const [shifts, employees, events, classifications, availability, holidays, user] =
     await Promise.all([
@@ -52,7 +57,7 @@ export default async function SchedulePage({
       listScheduleEvents(),
       listClassifications(),
       listAvailabilityInRange(startUtc, endUtc),
-      listPublicHolidaysInRange(`${monthKey}-01`, `${nextKey}-01`),
+      listPublicHolidaysInRange(`${startKey}-01`, `${endKey}-01`),
       getSessionUser(),
     ]);
 

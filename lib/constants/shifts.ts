@@ -41,6 +41,15 @@ export const CLOCK_STATUS_STYLES: Record<ClockStatus, string> = {
   missed: "bg-destructive/10 text-destructive",
 };
 
+/** Solid dot colours for the compact clock indicator on schedule chips. */
+export const CLOCK_STATUS_DOT: Record<ClockStatus, string> = {
+  not_started: "bg-muted-foreground/30",
+  clocked_in: "bg-success",
+  on_break: "bg-warning",
+  clocked_out: "bg-info",
+  missed: "bg-destructive",
+};
+
 /** Matches the shifts INSERT/UPDATE/DELETE RLS (has_role([super_admin,admin,scheduler])). */
 export const SCHEDULE_MANAGER_ROLES = ["super_admin", "admin", "scheduler"] as const;
 /** App-layer gate for editing/unlocking a locked shift (is_admin() equivalent). */
@@ -62,10 +71,11 @@ export type ShiftInput = {
   notes?: string;
 };
 
-export type ScheduleView = "month" | "day" | "unfilled";
-export const SCHEDULE_VIEWS: ScheduleView[] = ["month", "day", "unfilled"];
+export type ScheduleView = "month" | "day" | "unfilled" | "year";
+export const SCHEDULE_VIEWS: ScheduleView[] = ["month", "day", "unfilled", "year"];
 export const SCHEDULE_VIEW_LABELS: Record<ScheduleView, string> = {
   month: "Month grid",
   day: "Day",
   unfilled: "Unfilled",
+  year: "Year",
 };

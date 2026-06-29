@@ -11,6 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ConfirmBadge, ClockBadge } from "./shift-status-badges";
+import { CrewAvatar } from "./crew-avatar";
 import { awstDayKey, formatAwstTime } from "@/lib/time/awst";
 import type { ScheduleShift } from "@/lib/queries/schedule";
 
@@ -68,7 +69,15 @@ export function DayView({
                   className="cursor-pointer"
                   onClick={() => onOpenShift(s)}
                 >
-                  <TableCell className="font-medium">{empName(s)}</TableCell>
+                  <TableCell className="font-medium">
+                    <span className="flex items-center gap-2">
+                      <CrewAvatar
+                        name={empName(s)}
+                        avatarUrl={s.employee?.profile?.avatar_url}
+                      />
+                      {empName(s)}
+                    </span>
+                  </TableCell>
                   <TableCell>{s.event?.name ?? "—"}</TableCell>
                   <TableCell>
                     {formatAwstTime(s.start_at)}–{formatAwstTime(s.end_at)}

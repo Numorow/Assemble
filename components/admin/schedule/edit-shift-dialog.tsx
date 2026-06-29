@@ -2,7 +2,15 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Lock, Unlock, Copy, Trash2, XCircle } from "lucide-react";
+import {
+  Loader2,
+  Lock,
+  Unlock,
+  Copy,
+  ClipboardCopy,
+  Trash2,
+  XCircle,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -21,6 +29,7 @@ import {
   deleteDraftShift,
 } from "@/app/(admin)/admin/schedule/actions";
 import { isoToAwstLocalInput } from "@/lib/time/awst";
+import { formatShiftConfirmation } from "@/lib/scheduling/confirmation";
 import {
   ShiftFields,
   EMPTY_SHIFT,
@@ -164,6 +173,25 @@ export function EditShiftDialog({
               >
                 <Copy className="mr-1.5 h-3.5 w-3.5" />
                 Duplicate
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={pending}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(
+                      formatShiftConfirmation(shift),
+                    );
+                    toast.success("Confirmation copied");
+                  } catch {
+                    toast.error("Couldn't copy to clipboard");
+                  }
+                }}
+              >
+                <ClipboardCopy className="mr-1.5 h-3.5 w-3.5" />
+                Copy text
               </Button>
               {shift.published_at ? (
                 <Button

@@ -218,7 +218,7 @@ export function EmployeesTable({
                   colSpan={columns.length}
                   className="h-32 text-center text-sm text-muted-foreground"
                 >
-                  No employees yet. Invite your first crew member.
+                  No employees yet. Add your first crew member.
                 </TableCell>
               </TableRow>
             )}

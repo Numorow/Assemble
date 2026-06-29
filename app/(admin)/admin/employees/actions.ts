@@ -89,6 +89,74 @@ export async function updateEmployeeStatus(
   return { ok: true };
 }
 
+/**
+ * Permanently delete an employee, their profile and login. Guarded: refuses if
+ * the employee has any shift / timesheet / clock history (archive those instead).
+ * The privileged delete (auth user + cascading rows) runs in the delete-employee
+ * edge function under the service role.
+ */
+export async function deleteEmployee(
+  employeeId: string,
+): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  if (!admin) return { error: "Not authorised" };
+
+  const supabase = await createClient();
+  const [shiftsRes, timesheetsRes, clockRes] = await Promise.all([
+    supabase
+      .from("shifts")
+      .select("id", { count: "exact", head: true })
+      .eq("assigned_employee_id", employeeId),
+    supabase
+      .from("timesheets")
+      .select("id", { count: "exact", head: true })
+      .eq("employee_id", employeeId),
+    supabase
+      .from("clock_entries")
+      .select("id", { count: "exact", head: true })
+      .eq("employee_id", employeeId),
+  ]);
+  const history =
+    (shiftsRes.count ?? 0) + (timesheetsRes.count ?? 0) + (clockRes.count ?? 0);
+  if (history > 0)
+    return {
+      error: `This employee has ${history} shift/timesheet/clock record(s). Archive them instead of deleting.`,
+    };
+
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session) return { error: "Session expired — sign in again" };
+
+  try {
+    const res = await fetch(
+      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/delete-employee`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ employeeId }),
+      },
+    );
+    const out = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok)
+      return {
+        error:
+          out.error ??
+          (res.status === 404
+            ? "Delete isn't enabled yet — deploy the delete-employee function."
+            : "Delete failed"),
+      };
+    revalidatePath("/admin/employees");
+    return { ok: true };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Delete failed" };
+  }
+}
+
 export async function setOnboardingComplete(
   employeeId: string,
   complete: boolean,

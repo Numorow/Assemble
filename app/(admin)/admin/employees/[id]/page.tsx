@@ -7,6 +7,7 @@ import {
   CalendarClock,
 } from "lucide-react";
 import { getEmployeeDetail, listClassifications } from "@/lib/queries/employees";
+import { getSessionUser } from "@/lib/auth";
 import { EMPLOYMENT_TYPE_LABELS } from "@/lib/constants/employees";
 import { ROLE_LABELS } from "@/lib/constants/roles";
 import { formatDate } from "@/lib/format";
@@ -16,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmployeeStatusSelect } from "@/components/admin/employees/employee-status-select";
 import { OnboardingChecklist } from "@/components/admin/employees/onboarding-checklist";
 import { EditEmployeeForm } from "@/components/admin/employees/edit-employee-form";
+import { DeleteEmployeeButton } from "@/components/admin/employees/delete-employee-button";
 
 export const metadata = { title: "Employee" };
 
@@ -33,11 +35,16 @@ export default async function EmployeeDetailPage({
 }: {
   params: { id: string };
 }) {
-  const [employee, classifications] = await Promise.all([
+  const [employee, classifications, user] = await Promise.all([
     getEmployeeDetail(params.id),
     listClassifications(),
+    getSessionUser(),
   ]);
   if (!employee) notFound();
+
+  const canDelete = (user?.roles ?? []).some(
+    (r) => r === "super_admin" || r === "admin",
+  );
 
   const p = employee.profile;
   const name = p?.preferred_name || p?.full_name || p?.email || "Unknown";
@@ -227,6 +234,24 @@ export default async function EmployeeDetailPage({
           </Card>
         </div>
       </div>
+
+      {canDelete && (
+        <Card className="border-destructive/30">
+          <CardHeader className="pb-2">
+            <h2 className="text-sm font-semibold text-destructive">
+              Danger zone
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Permanently delete this employee and their login. Only possible
+              when they have no shift, timesheet or clock history — otherwise
+              archive them.
+            </p>
+          </CardHeader>
+          <CardContent className="p-5 pt-0">
+            <DeleteEmployeeButton employeeId={employee.id} name={name} />
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

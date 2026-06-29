@@ -227,6 +227,7 @@ export async function unpublishShifts(ids: string[]): Promise<Result> {
 
 export async function duplicateShift(
   id: string,
+  opts: { targetDayKey?: string; assignedEmployeeId?: string | null } = {},
 ): Promise<Result<{ id?: string }>> {
   const user = await requireScheduler();
   if (!user) return { error: "Not authorised" };
@@ -240,9 +241,27 @@ export async function duplicateShift(
     .maybeSingle();
   if (error) return { error: error.message };
   if (!data) return { error: "Shift not found" };
+
+  // The copy is always a fresh draft (published_at / confirm_status / clock_status
+  // / locked fall back to table defaults). Optionally re-home it to a new day/crew
+  // so a Shift+drag drops a duplicate onto the target cell.
+  const row = { ...data };
+  if (opts.targetDayKey) {
+    const { start, end } = moveIsoRangeToDay(
+      data.start_at,
+      data.end_at,
+      opts.targetDayKey,
+    );
+    row.start_at = start;
+    row.end_at = end;
+  }
+  if (opts.assignedEmployeeId !== undefined) {
+    row.assigned_employee_id = opts.assignedEmployeeId;
+  }
+
   const { data: ins, error: insErr } = await supabase
     .from("shifts")
-    .insert({ ...data, created_by: user.id })
+    .insert({ ...row, created_by: user.id })
     .select("id")
     .single();
   if (insErr) return { error: insErr.message };
