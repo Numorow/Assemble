@@ -1,0 +1,251 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { getSessionUser } from "@/lib/auth";
+import {
+  SCHEDULE_MANAGER_ROLES,
+  UNLOCK_ROLES,
+  type ShiftInput,
+} from "@/lib/constants/shifts";
+import { awstLocalInputToIso, moveIsoRangeToDay } from "@/lib/time/awst";
+
+type Result<T = unknown> = { ok?: boolean; error?: string } & T;
+
+async function requireScheduler() {
+  const u = await getSessionUser();
+  if (
+    !u ||
+    !u.roles.some((r) => (SCHEDULE_MANAGER_ROLES as readonly string[]).includes(r))
+  )
+    return null;
+  return u;
+}
+
+function canUnlock(roles: string[]): boolean {
+  return roles.some((r) => (UNLOCK_ROLES as readonly string[]).includes(r));
+}
+
+function toRow(input: ShiftInput) {
+  return {
+    event_id: input.eventId,
+    assigned_employee_id: input.assignedEmployeeId || null,
+    classification_id: input.classificationId || null,
+    start_at: awstLocalInputToIso(input.startLocal),
+    end_at: awstLocalInputToIso(input.endLocal),
+    break_minutes: input.breakMinutes ?? 0,
+    location: input.location || null,
+    report_to: input.reportTo || null,
+    notes: input.notes || null,
+  };
+}
+
+type Guarded = { locked: boolean; start_at: string; end_at: string };
+
+// Re-reads the shift and enforces the app-layer lock guard.
+async function loadGuard(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
+  id: string,
+  roles: string[],
+): Promise<Guarded | { error: string }> {
+  const { data, error } = await supabase
+    .from("shifts")
+    .select("locked, start_at, end_at")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) return { error: error.message };
+  if (!data) return { error: "Shift not found" };
+  if (data.locked && !canUnlock(roles)) return { error: "Shift is locked" };
+  return data as Guarded;
+}
+
+export async function createShift(
+  input: ShiftInput,
+): Promise<Result<{ id?: string }>> {
+  const user = await requireScheduler();
+  if (!user) return { error: "Not authorised" };
+  if (!input.eventId) return { error: "Event is required" };
+  const row = toRow(input);
+  if (new Date(row.start_at) >= new Date(row.end_at))
+    return { error: "End must be after start" };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("shifts")
+    .insert({ ...row, created_by: user.id })
+    .select("id")
+    .single();
+  if (error) return { error: error.message };
+  revalidatePath("/admin/schedule");
+  revalidatePath(`/admin/events/${input.eventId}`);
+  return { ok: true, id: data.id };
+}
+
+export async function updateShift(
+  id: string,
+  input: ShiftInput,
+): Promise<Result> {
+  const user = await requireScheduler();
+  if (!user) return { error: "Not authorised" };
+  const supabase = await createClient();
+  const guard = await loadGuard(supabase, id, user.roles);
+  if ("error" in guard) return { error: guard.error };
+  const row = toRow(input);
+  if (new Date(row.start_at) >= new Date(row.end_at))
+    return { error: "End must be after start" };
+  const { error } = await supabase.from("shifts").update(row).eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/admin/schedule");
+  revalidatePath(`/admin/events/${input.eventId}`);
+  return { ok: true };
+}
+
+/** §16.6 — move to another AWST day, preserving start/end wall-clock time. */
+export async function moveShift(
+  id: string,
+  targetDayKey: string,
+): Promise<Result> {
+  const user = await requireScheduler();
+  if (!user) return { error: "Not authorised" };
+  const supabase = await createClient();
+  const guard = await loadGuard(supabase, id, user.roles);
+  if ("error" in guard) return { error: guard.error };
+  const { start, end } = moveIsoRangeToDay(
+    guard.start_at,
+    guard.end_at,
+    targetDayKey,
+  );
+  const { error } = await supabase
+    .from("shifts")
+    .update({ start_at: start, end_at: end })
+    .eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/admin/schedule");
+  return { ok: true };
+}
+
+export async function assignEmployee(
+  id: string,
+  employeeId: string | null,
+): Promise<Result> {
+  const user = await requireScheduler();
+  if (!user) return { error: "Not authorised" };
+  const supabase = await createClient();
+  const guard = await loadGuard(supabase, id, user.roles);
+  if ("error" in guard) return { error: guard.error };
+  // Assigning fires on_shift_assignment -> adds the crew to the event chat.
+  const { error } = await supabase
+    .from("shifts")
+    .update({ assigned_employee_id: employeeId })
+    .eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/admin/schedule");
+  return { ok: true };
+}
+
+export async function setLock(id: string, locked: boolean): Promise<Result> {
+  const user = await requireScheduler();
+  if (!user) return { error: "Not authorised" };
+  if (!locked && !canUnlock(user.roles))
+    return { error: "Only admins can unlock shifts" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("shifts").update({ locked }).eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/admin/schedule");
+  return { ok: true };
+}
+
+export async function cancelShift(id: string): Promise<Result> {
+  const user = await requireScheduler();
+  if (!user) return { error: "Not authorised" };
+  const supabase = await createClient();
+  const guard = await loadGuard(supabase, id, user.roles);
+  if ("error" in guard) return { error: guard.error };
+  const { error } = await supabase
+    .from("shifts")
+    .update({ confirm_status: "cancelled" })
+    .eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/admin/schedule");
+  return { ok: true };
+}
+
+export async function deleteDraftShift(id: string): Promise<Result> {
+  const user = await requireScheduler();
+  if (!user) return { error: "Not authorised" };
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("shifts")
+    .select("locked, published_at")
+    .eq("id", id)
+    .maybeSingle();
+  if (!data) return { error: "Shift not found" };
+  if (data.locked && !canUnlock(user.roles)) return { error: "Shift is locked" };
+  if (data.published_at)
+    return { error: "Published shift — cancel it instead of deleting" };
+  const { error } = await supabase.from("shifts").delete().eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/admin/schedule");
+  return { ok: true };
+}
+
+export async function publishShifts(
+  ids: string[],
+): Promise<Result<{ count?: number }>> {
+  const user = await requireScheduler();
+  if (!user) return { error: "Not authorised" };
+  if (!ids.length) return { error: "No shifts selected" };
+  const supabase = await createClient();
+  const { error, count } = await supabase
+    .from("shifts")
+    .update(
+      { published_at: new Date().toISOString(), confirm_status: "sent" },
+      { count: "exact" },
+    )
+    .in("id", ids)
+    .in("confirm_status", ["not_sent", "viewed"]); // don't clobber accepted/declined
+  if (error) return { error: error.message };
+  revalidatePath("/admin/schedule");
+  return { ok: true, count: count ?? 0 };
+}
+
+export async function unpublishShifts(ids: string[]): Promise<Result> {
+  const user = await requireScheduler();
+  if (!user) return { error: "Not authorised" };
+  if (!ids.length) return { error: "No shifts selected" };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("shifts")
+    .update({ published_at: null, confirm_status: "not_sent" })
+    .in("id", ids)
+    .in("confirm_status", ["sent", "viewed", "no_response"]);
+  if (error) return { error: error.message };
+  revalidatePath("/admin/schedule");
+  return { ok: true };
+}
+
+export async function duplicateShift(
+  id: string,
+): Promise<Result<{ id?: string }>> {
+  const user = await requireScheduler();
+  if (!user) return { error: "Not authorised" };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("shifts")
+    .select(
+      "event_id, assigned_employee_id, classification_id, start_at, end_at, break_minutes, location, report_to, notes",
+    )
+    .eq("id", id)
+    .maybeSingle();
+  if (error) return { error: error.message };
+  if (!data) return { error: "Shift not found" };
+  const { data: ins, error: insErr } = await supabase
+    .from("shifts")
+    .insert({ ...data, created_by: user.id })
+    .select("id")
+    .single();
+  if (insErr) return { error: insErr.message };
+  revalidatePath("/admin/schedule");
+  return { ok: true, id: ins.id };
+}

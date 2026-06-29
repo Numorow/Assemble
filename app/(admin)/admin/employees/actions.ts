@@ -1,0 +1,153 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { createClient } from "@/lib/supabase/server";
+import { getSessionUser } from "@/lib/auth";
+import { isAdminRole } from "@/lib/constants/roles";
+import type { EmployeeStatus, EmploymentType } from "@/lib/constants/employees";
+
+type ActionResult<T = unknown> = {
+  ok?: boolean;
+  error?: string;
+} & T;
+
+async function requireAdmin() {
+  const user = await getSessionUser();
+  if (!user || !isAdminRole(user.role)) return null;
+  return user;
+}
+
+function siteUrlFromHeaders(): string {
+  const h = headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto = h.get("x-forwarded-proto") ?? "http";
+  return `${proto}://${host}`;
+}
+
+export async function inviteEmployee(input: {
+  email: string;
+  fullName: string;
+  mobile?: string;
+  employmentType?: EmploymentType | "";
+  classificationId?: string;
+}): Promise<ActionResult<{ onboardingLink?: string }>> {
+  const admin = await requireAdmin();
+  if (!admin) return { error: "Not authorised" };
+
+  const supabase = await createClient();
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  if (!session) return { error: "Session expired — sign in again" };
+
+  try {
+    const res = await fetch(
+      `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/invite-employee`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          email: input.email,
+          fullName: input.fullName,
+          mobile: input.mobile || null,
+          employmentType: input.employmentType || null,
+          classificationId: input.classificationId || null,
+          siteUrl: siteUrlFromHeaders(),
+        }),
+      },
+    );
+    const out = (await res.json()) as { error?: string; onboardingLink?: string };
+    if (!res.ok) return { error: out.error ?? "Invite failed" };
+    revalidatePath("/admin/employees");
+    return { ok: true, onboardingLink: out.onboardingLink };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Invite failed" };
+  }
+}
+
+export async function updateEmployeeStatus(
+  employeeId: string,
+  status: EmployeeStatus,
+): Promise<ActionResult> {
+  if (!(await requireAdmin())) return { error: "Not authorised" };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("employees")
+    .update({
+      status,
+      archived_at: status === "archived" ? new Date().toISOString() : null,
+    })
+    .eq("id", employeeId);
+  if (error) return { error: error.message };
+  revalidatePath("/admin/employees");
+  revalidatePath(`/admin/employees/${employeeId}`);
+  return { ok: true };
+}
+
+export async function setOnboardingComplete(
+  employeeId: string,
+  complete: boolean,
+): Promise<ActionResult> {
+  if (!(await requireAdmin())) return { error: "Not authorised" };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("employees")
+    .update({ onboarding_complete: complete })
+    .eq("id", employeeId);
+  if (error) return { error: error.message };
+  revalidatePath(`/admin/employees/${employeeId}`);
+  return { ok: true };
+}
+
+export async function updateEmployeeDetails(
+  employeeId: string,
+  profileId: string,
+  input: {
+    fullName?: string;
+    preferredName?: string;
+    mobile?: string;
+    employmentType?: EmploymentType | "";
+    classificationId?: string;
+    startDate?: string;
+    emergencyContactName?: string;
+    emergencyContactPhone?: string;
+    emergencyContactRelationship?: string;
+    internalNotes?: string;
+  },
+): Promise<ActionResult> {
+  if (!(await requireAdmin())) return { error: "Not authorised" };
+  const supabase = await createClient();
+
+  const { error: empErr } = await supabase
+    .from("employees")
+    .update({
+      employment_type: input.employmentType || null,
+      classification_id: input.classificationId || null,
+      start_date: input.startDate || null,
+      emergency_contact_name: input.emergencyContactName || null,
+      emergency_contact_phone: input.emergencyContactPhone || null,
+      emergency_contact_relationship: input.emergencyContactRelationship || null,
+      internal_notes: input.internalNotes || null,
+    })
+    .eq("id", employeeId);
+  if (empErr) return { error: empErr.message };
+
+  const { error: profErr } = await supabase
+    .from("profiles")
+    .update({
+      full_name: input.fullName || null,
+      preferred_name: input.preferredName || null,
+      mobile: input.mobile || null,
+    })
+    .eq("id", profileId);
+  if (profErr) return { error: profErr.message };
+
+  revalidatePath("/admin/employees");
+  revalidatePath(`/admin/employees/${employeeId}`);
+  return { ok: true };
+}

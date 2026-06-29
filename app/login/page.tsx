@@ -1,0 +1,49 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { LoginForm } from "@/components/auth/login-form";
+
+export const metadata: Metadata = { title: "Sign in" };
+
+export default function LoginPage() {
+  return (
+    <main className="flex min-h-screen flex-col items-center justify-center bg-muted/40 px-4 py-10">
+      <div className="mb-8 flex flex-col items-center text-center">
+        <div className="grid h-14 w-14 place-items-center rounded-2xl bg-primary text-2xl font-extrabold text-primary-foreground">
+          A
+        </div>
+        <h1 className="mt-4 text-2xl font-bold tracking-tight">Assemble</h1>
+        <p className="text-sm text-muted-foreground">
+          Crew. Rosters. Timesheets. Payroll-ready.
+        </p>
+      </div>
+
+      <Card className="w-full max-w-sm">
+        <CardHeader className="pb-2">
+          <h2 className="text-lg font-semibold">Sign in</h2>
+          <p className="text-sm text-muted-foreground">
+            Use your Kyron crew account to continue.
+          </p>
+        </CardHeader>
+        <CardContent>
+          <Suspense
+            fallback={
+              <div className="space-y-4">
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-full" />
+              </div>
+            }
+          >
+            <LoginForm />
+          </Suspense>
+        </CardContent>
+      </Card>
+
+      <p className="mt-6 text-xs text-muted-foreground">
+        A Kyron System · Internal use only
+      </p>
+    </main>
+  );
+}

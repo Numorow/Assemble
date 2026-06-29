@@ -1,0 +1,66 @@
+"use client";
+
+import { LogOut, UserCircle } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
+export function UserMenu({
+  name,
+  email,
+  initials,
+  roleLabel,
+  avatarUrl,
+}: {
+  name: string;
+  email: string | null;
+  initials: string;
+  roleLabel: string;
+  avatarUrl: string | null;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger className="flex items-center gap-2 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Avatar className="h-9 w-9">
+          {avatarUrl && <AvatarImage src={avatarUrl} alt={name} />}
+          <AvatarFallback>{initials}</AvatarFallback>
+        </Avatar>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel>
+          <div className="flex flex-col">
+            <span className="truncate text-sm font-medium">{name}</span>
+            {email && (
+              <span className="truncate text-xs font-normal text-muted-foreground">
+                {email}
+              </span>
+            )}
+            <span className="mt-1 text-xs font-normal text-muted-foreground">
+              {roleLabel}
+            </span>
+          </div>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem disabled>
+          <UserCircle className="mr-2 h-4 w-4" />
+          Profile
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <form action="/auth/signout" method="post" className="w-full">
+            <button type="submit" className="flex w-full items-center">
+              <LogOut className="mr-2 h-4 w-4" />
+              Sign out
+            </button>
+          </form>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

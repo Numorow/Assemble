@@ -1,0 +1,68 @@
+"use client";
+
+import { useDraggable } from "@dnd-kit/core";
+import { Lock } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { formatAwstTime } from "@/lib/time/awst";
+import type { ScheduleShift } from "@/lib/queries/schedule";
+
+export function ShiftChip({
+  shift,
+  warnSeverity,
+  draggable,
+  onOpen,
+}: {
+  shift: ScheduleShift;
+  warnSeverity: "block" | "warn" | "info" | null;
+  draggable: boolean;
+  onOpen: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, isDragging, transform } =
+    useDraggable({ id: shift.id, disabled: !draggable });
+
+  const style = transform
+    ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`, zIndex: 50 }
+    : undefined;
+
+  return (
+    <button
+      ref={setNodeRef}
+      style={style}
+      type="button"
+      onClick={onOpen}
+      {...(draggable ? listeners : {})}
+      {...attributes}
+      className={cn(
+        "flex w-full flex-col gap-0.5 rounded-md border bg-card px-1.5 py-1 text-left text-[11px] leading-tight transition-colors hover:border-foreground/30",
+        draggable && "cursor-grab active:cursor-grabbing",
+        isDragging && "opacity-50",
+        shift.confirm_status === "cancelled" && "opacity-50 line-through",
+      )}
+    >
+      <div className="flex items-center gap-1">
+        {warnSeverity === "block" || warnSeverity === "warn" ? (
+          <span
+            className={cn(
+              "h-1.5 w-1.5 shrink-0 rounded-full",
+              warnSeverity === "block" ? "bg-destructive" : "bg-warning",
+            )}
+          />
+        ) : null}
+        <span className="truncate font-medium">
+          {formatAwstTime(shift.start_at)}–{formatAwstTime(shift.end_at)}
+        </span>
+        {shift.locked && (
+          <Lock className="ml-auto h-2.5 w-2.5 shrink-0 text-muted-foreground" />
+        )}
+      </div>
+      <span className="truncate text-muted-foreground">
+        {shift.event?.name ?? "—"}
+      </span>
+      {shift.classification && (
+        <span className="truncate text-muted-foreground/80">
+          {shift.classification.name}
+        </span>
+      )}
+    </button>
+  );
+}

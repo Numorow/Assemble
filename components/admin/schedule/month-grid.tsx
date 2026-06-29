@@ -1,0 +1,247 @@
+"use client";
+
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  DndContext,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { ShiftChip } from "./shift-chip";
+import { DayCell } from "./day-cell";
+import { awstDayKey, moveIsoRangeToDay } from "@/lib/time/awst";
+import {
+  computeWarnings,
+  worstSeverity,
+  type WarningCtx,
+} from "@/lib/scheduling/conflicts";
+import { moveShift, assignEmployee } from "@/app/(admin)/admin/schedule/actions";
+import type {
+  ScheduleShift,
+  ScheduleEmployee,
+  PublicHoliday,
+} from "@/lib/queries/schedule";
+import type { CreatePrefill } from "./create-shift-dialog";
+
+const UNASSIGNED = "unassigned";
+const DOW = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+const encodeCell = (empId: string, dayKey: string) =>
+  `cell::${empId}::${dayKey}`;
+const decodeCell = (id: string) => {
+  const [, empId, dayKey] = id.split("::");
+  return { empId, dayKey };
+};
+
+function empLabel(e: ScheduleEmployee) {
+  return e.profile?.preferred_name || e.profile?.full_name || "Unnamed";
+}
+
+export function MonthGrid({
+  monthKey,
+  shifts: initialShifts,
+  employees,
+  holidays,
+  ctx,
+  canManage,
+  onOpenShift,
+  onAdd,
+}: {
+  monthKey: string; // "YYYY-MM"
+  shifts: ScheduleShift[];
+  employees: ScheduleEmployee[];
+  holidays: PublicHoliday[];
+  ctx: WarningCtx;
+  canManage: boolean;
+  onOpenShift: (s: ScheduleShift) => void;
+  onAdd: (prefill: CreatePrefill) => void;
+}) {
+  const router = useRouter();
+  const [shifts, setShifts] = useState(initialShifts);
+  useEffect(() => setShifts(initialShifts), [initialShifts]);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+  );
+  const suppressClick = useRef(false);
+
+  const days = useMemo(() => {
+    const [y, m] = monthKey.split("-").map(Number);
+    const count = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return Array.from({ length: count }, (_, i) => {
+      const day = i + 1;
+      const dow = new Date(Date.UTC(y, m - 1, day)).getUTCDay();
+      return {
+        key: `${monthKey}-${String(day).padStart(2, "0")}`,
+        day,
+        dow,
+        weekend: dow === 0 || dow === 6,
+      };
+    });
+  }, [monthKey]);
+
+  const holidaySet = useMemo(
+    () => new Set(holidays.map((h) => h.holiday_date)),
+    [holidays],
+  );
+
+  const buckets = useMemo(() => {
+    const m = new Map<string, Map<string, ScheduleShift[]>>();
+    for (const s of shifts) {
+      const ek = s.assigned_employee_id ?? UNASSIGNED;
+      const dk = awstDayKey(s.start_at);
+      if (!m.has(ek)) m.set(ek, new Map());
+      const dm = m.get(ek)!;
+      if (!dm.has(dk)) dm.set(dk, []);
+      dm.get(dk)!.push(s);
+    }
+    return m;
+  }, [shifts]);
+
+  const sevByShift = useMemo(() => {
+    const m = new Map<string, "block" | "warn" | "info" | null>();
+    for (const s of shifts) {
+      if (s.confirm_status === "cancelled") continue;
+      const w = computeWarnings(
+        {
+          id: s.id,
+          employeeId: s.assigned_employee_id,
+          classificationId: s.classification_id,
+          startIso: s.start_at,
+          endIso: s.end_at,
+          confirmStatus: s.confirm_status,
+        },
+        ctx,
+      );
+      m.set(s.id, worstSeverity(w));
+    }
+    return m;
+  }, [shifts, ctx]);
+
+  function onDragEnd(e: DragEndEvent) {
+    suppressClick.current = true;
+    setTimeout(() => {
+      suppressClick.current = false;
+    }, 120);
+
+    const { active, over } = e;
+    if (!over) return;
+    const shiftId = String(active.id);
+    const shift = shifts.find((s) => s.id === shiftId);
+    if (!shift) return;
+
+    const { empId, dayKey } = decodeCell(String(over.id));
+    const srcEmp = shift.assigned_employee_id ?? UNASSIGNED;
+    const srcDay = awstDayKey(shift.start_at);
+    if (empId === srcEmp && dayKey === srcDay) return;
+
+    const newEmp = empId === UNASSIGNED ? null : empId;
+    const { start, end } = moveIsoRangeToDay(shift.start_at, shift.end_at, dayKey);
+    const prev = shifts;
+    setShifts((cur) =>
+      cur.map((s) =>
+        s.id === shiftId
+          ? { ...s, assigned_employee_id: newEmp, start_at: start, end_at: end }
+          : s,
+      ),
+    );
+
+    void (async () => {
+      let err: string | undefined;
+      if (dayKey !== srcDay) {
+        const r = await moveShift(shiftId, dayKey);
+        if (r.error) err = r.error;
+      }
+      if (!err && empId !== srcEmp) {
+        const r = await assignEmployee(shiftId, newEmp);
+        if (r.error) err = r.error;
+      }
+      if (err) {
+        setShifts(prev);
+        toast.error(err);
+      } else {
+        router.refresh();
+      }
+    })();
+  }
+
+  const rows: { empId: string; label: string; employee?: ScheduleEmployee }[] = [
+    { empId: UNASSIGNED, label: "Unassigned" },
+    ...employees.map((e) => ({ empId: e.id, label: empLabel(e), employee: e })),
+  ];
+
+  const openChip = (s: ScheduleShift) => {
+    if (suppressClick.current) return;
+    onOpenShift(s);
+  };
+
+  return (
+    <DndContext sensors={sensors} onDragEnd={onDragEnd}>
+      <div className="overflow-x-auto rounded-lg border bg-card">
+        <div
+          className="grid min-w-max text-xs"
+          style={{
+            gridTemplateColumns: `11rem repeat(${days.length}, minmax(5rem, 1fr))`,
+          }}
+        >
+          {/* Header */}
+          <div className="sticky left-0 z-20 border-b border-r bg-card p-2 font-semibold">
+            Crew
+          </div>
+          {days.map((d) => (
+            <div
+              key={d.key}
+              className={cn(
+                "border-b p-1 text-center",
+                d.weekend && "bg-muted/30",
+                holidaySet.has(d.key) && "bg-warning/5",
+              )}
+            >
+              <div className="text-muted-foreground">{DOW[d.dow]}</div>
+              <div className="font-semibold">{d.day}</div>
+            </div>
+          ))}
+
+          {/* Rows */}
+          {rows.map((row) => (
+            <Fragment key={row.empId}>
+              <div className="sticky left-0 z-10 flex items-center border-b border-r bg-card p-2 font-medium">
+                <span className="truncate">{row.label}</span>
+              </div>
+              {days.map((d) => {
+                const cellShifts = buckets.get(row.empId)?.get(d.key) ?? [];
+                return (
+                  <DayCell
+                    key={`${row.empId}-${d.key}`}
+                    id={encodeCell(row.empId, d.key)}
+                    isWeekend={d.weekend}
+                    isHoliday={holidaySet.has(d.key)}
+                    canManage={canManage}
+                    onAdd={() =>
+                      onAdd({
+                        employeeId: row.empId === UNASSIGNED ? undefined : row.empId,
+                        dayKey: d.key,
+                      })
+                    }
+                  >
+                    {cellShifts.map((s) => (
+                      <ShiftChip
+                        key={s.id}
+                        shift={s}
+                        warnSeverity={sevByShift.get(s.id) ?? null}
+                        draggable={canManage && !s.locked}
+                        onOpen={() => openChip(s)}
+                      />
+                    ))}
+                  </DayCell>
+                );
+              })}
+            </Fragment>
+          ))}
+        </div>
+      </div>
+    </DndContext>
+  );
+}

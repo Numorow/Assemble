@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Assemble">
+  <rect width="512" height="512" fill="#0a0a0a"/>
+  <path d="M256 168 L364 356 L312 356 L286 300 L226 300 L200 356 L148 356 Z M256 236 L278 282 L234 282 Z"
+        fill="#ffffff" fill-rule="evenodd"/>
+</svg>
