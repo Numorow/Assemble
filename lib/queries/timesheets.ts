@@ -103,3 +103,40 @@ export async function listMissingClockOuts(): Promise<MissingClockOut[]> {
   const now = Date.now();
   return rows.filter((r) => r.shift && new Date(r.shift.end_at).getTime() < now);
 }
+
+export type EventLabour = {
+  actualMinutes: number;
+  ordinary: number;
+  overtime: number;
+  saturday: number;
+  sunday: number;
+  publicHoliday: number;
+  timesheetCount: number;
+  approvedCount: number;
+};
+
+/** Actual logged hours (from timesheets) for an event. */
+export async function getEventLabour(eventId: string): Promise<EventLabour> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("timesheets")
+    .select(
+      "worked_minutes, ordinary_minutes, overtime_minutes, saturday_minutes, sunday_minutes, public_holiday_minutes, status",
+    )
+    .eq("event_id", eventId);
+  const rows = data ?? [];
+  const sum = (k: keyof (typeof rows)[number]) =>
+    rows.reduce((s, r) => s + ((r[k] as number) ?? 0), 0);
+  return {
+    actualMinutes: sum("worked_minutes"),
+    ordinary: sum("ordinary_minutes"),
+    overtime: sum("overtime_minutes"),
+    saturday: sum("saturday_minutes"),
+    sunday: sum("sunday_minutes"),
+    publicHoliday: sum("public_holiday_minutes"),
+    timesheetCount: rows.length,
+    approvedCount: rows.filter((r) =>
+      ["payroll_approved", "exported", "locked"].includes(r.status),
+    ).length,
+  };
+}

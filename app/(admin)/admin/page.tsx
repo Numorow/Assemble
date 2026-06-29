@@ -1,71 +1,71 @@
+import Link from "next/link";
 import {
-  Users,
-  CalendarRange,
   CalendarClock,
   Clock,
+  Bell,
+  FileText,
+  AlertTriangle,
+  Users,
+  CalendarRange,
+  ChevronRight,
+  Banknote,
   type LucideIcon,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
 import { getSessionUser, displayName } from "@/lib/auth";
+import { getDashboard } from "@/lib/queries/dashboard";
+import { formatAwstTime } from "@/lib/time/awst";
+import { minutesToHm } from "@/lib/time/duration";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  ConfirmBadge,
+  ClockBadge,
+} from "@/components/admin/schedule/shift-status-badges";
 
 export const metadata = { title: "Dashboard" };
-
-async function getStats() {
-  const supabase = await createClient();
-  const [employees, events, openShifts, pendingTs] = await Promise.all([
-    supabase.from("employees").select("*", { count: "exact", head: true }),
-    supabase
-      .from("events")
-      .select("*", { count: "exact", head: true })
-      .neq("status", "archived"),
-    supabase
-      .from("shifts")
-      .select("*", { count: "exact", head: true })
-      .is("assigned_employee_id", null),
-    supabase
-      .from("timesheets")
-      .select("*", { count: "exact", head: true })
-      .in("status", ["generated", "site_lead_confirmed", "admin_review"]),
-  ]);
-
-  return {
-    employees: employees.count ?? 0,
-    events: events.count ?? 0,
-    openShifts: openShifts.count ?? 0,
-    pendingTs: pendingTs.count ?? 0,
-  };
-}
 
 function StatCard({
   icon: Icon,
   label,
   value,
   hint,
+  href,
+  alert,
 }: {
   icon: LucideIcon;
   label: string;
-  value: number;
-  hint: string;
+  value: number | string;
+  hint?: string;
+  href: string;
+  alert?: boolean;
 }) {
   return (
-    <Card>
-      <CardContent className="flex items-start justify-between p-5">
-        <div>
-          <p className="text-sm text-muted-foreground">{label}</p>
-          <p className="mt-1 text-3xl font-bold tracking-tight">{value}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
-        </div>
-        <div className="grid h-10 w-10 place-items-center rounded-lg bg-muted">
-          <Icon className="h-5 w-5 text-foreground" />
-        </div>
-      </CardContent>
-    </Card>
+    <Link href={href}>
+      <Card className={alert ? "border-warning/50" : undefined}>
+        <CardContent className="flex items-start justify-between p-4 transition-colors hover:bg-muted/40">
+          <div>
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+            <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums">{value}</p>
+            {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+          </div>
+          <div
+            className={`grid h-9 w-9 place-items-center rounded-lg ${
+              alert ? "bg-warning/15 text-warning" : "bg-muted text-foreground"
+            }`}
+          >
+            <Icon className="h-4 w-4" />
+          </div>
+        </CardContent>
+      </Card>
+    </Link>
   );
 }
 
+const crew = (s: { employee: { profile: { full_name: string | null; preferred_name: string | null } | null } | null }) =>
+  s.employee?.profile?.preferred_name || s.employee?.profile?.full_name || "Unassigned";
+
 export default async function AdminDashboardPage() {
-  const [user, stats] = await Promise.all([getSessionUser(), getStats()]);
+  const [user, d] = await Promise.all([getSessionUser(), getDashboard()]);
+  const c = d.counts;
 
   return (
     <div className="space-y-6">
@@ -78,45 +78,133 @@ export default async function AdminDashboardPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          icon={Users}
-          label="Employees"
-          value={stats.employees}
-          hint="Total crew records"
-        />
-        <StatCard
-          icon={CalendarRange}
-          label="Active events"
-          value={stats.events}
-          hint="Not archived"
-        />
-        <StatCard
-          icon={CalendarClock}
-          label="Open shifts"
-          value={stats.openShifts}
-          hint="Unassigned"
-        />
-        <StatCard
-          icon={Clock}
-          label="Pending timesheets"
-          value={stats.pendingTs}
-          hint="Awaiting approval"
-        />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard icon={CalendarClock} label="Today's shifts" value={c.todayShifts} hint={`${c.liveEvents} live event${c.liveEvents === 1 ? "" : "s"}`} href="/admin/schedule?view=day" />
+        <StatCard icon={Clock} label="Clocked in now" value={c.clockedInNow} hint="On the clock" href="/admin/schedule?view=day" />
+        <StatCard icon={Bell} label="Pending responses" value={c.pendingResponses} hint="Awaiting accept/decline" href="/admin/schedule" alert={c.pendingResponses > 0} />
+        <StatCard icon={FileText} label="Pending timesheets" value={c.pendingTimesheets} hint="Awaiting approval" href="/admin/timesheets" alert={c.pendingTimesheets > 0} />
       </div>
 
-      <Card>
-        <CardContent className="p-6">
-          <h2 className="text-base font-semibold">Foundation ready</h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Authentication, role-based routing, the desktop admin console and the
-            installable employee app are wired to the live Supabase backend. The
-            counts above are read directly from the database through row-level
-            security. Feature modules — employees, events, scheduling, chat,
-            clock-in/out, timesheets and payroll — come next.
-          </p>
-        </CardContent>
-      </Card>
+      {/* Needs attention */}
+      {(d.missingClockOuts > 0 || c.unfilledUpcoming > 0 || c.onboardingGaps > 0) && (
+        <Card>
+          <CardContent className="p-4">
+            <h2 className="text-sm font-semibold">Needs attention</h2>
+            <div className="mt-3 space-y-1">
+              {d.missingClockOuts > 0 && (
+                <AttnRow
+                  icon={AlertTriangle}
+                  text={`${d.missingClockOuts} missing clock-out${d.missingClockOuts === 1 ? "" : "s"}`}
+                  href="/admin/payroll"
+                  tone="warning"
+                />
+              )}
+              {c.unfilledUpcoming > 0 && (
+                <AttnRow
+                  icon={CalendarRange}
+                  text={`${c.unfilledUpcoming} unfilled upcoming shift${c.unfilledUpcoming === 1 ? "" : "s"}`}
+                  href="/admin/schedule?view=unfilled"
+                />
+              )}
+              {c.onboardingGaps > 0 && (
+                <AttnRow
+                  icon={Users}
+                  text={`${c.onboardingGaps} crew with onboarding incomplete${
+                    d.onboarding.length ? ` — ${d.onboarding.map((o) => o.name).slice(0, 3).join(", ")}${c.onboardingGaps > 3 ? "…" : ""}` : ""
+                  }`}
+                  href="/admin/employees"
+                />
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        {/* Today's shifts */}
+        <Card className="lg:col-span-2">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Today&apos;s shifts</h2>
+              <Link href="/admin/schedule?view=day" className="text-xs text-muted-foreground hover:text-foreground">
+                Open schedule
+              </Link>
+            </div>
+            {d.todayShiftsList.length === 0 ? (
+              <p className="mt-3 text-sm text-muted-foreground">No shifts scheduled today.</p>
+            ) : (
+              <ul className="mt-3 divide-y">
+                {d.todayShiftsList.map((s) => (
+                  <li key={s.id} className="flex items-center gap-3 py-2">
+                    <div className="w-24 shrink-0 text-xs text-muted-foreground">
+                      {formatAwstTime(s.start_at)}–{formatAwstTime(s.end_at)}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{crew(s)}</p>
+                      <p className="truncate text-xs text-muted-foreground">{s.event?.name ?? "—"}</p>
+                    </div>
+                    <ConfirmBadge status={s.confirm_status} />
+                    <ClockBadge status={s.clock_status} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Pay period */}
+        <Link href="/admin/payroll" className="block">
+          <Card className="h-full transition-colors hover:bg-muted/40">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold">Current pay period</h2>
+                <Banknote className="h-4 w-4 text-muted-foreground" />
+              </div>
+              {d.payPeriod ? (
+                <div className="mt-3">
+                  <p className="text-sm text-muted-foreground">{d.payPeriod.label}</p>
+                  <p className="mt-1 text-3xl font-bold tabular-nums">
+                    {minutesToHm(d.payPeriod.workedMinutes)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {d.payPeriod.approved}/{d.payPeriod.total} timesheets approved
+                  </p>
+                </div>
+              ) : (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  No active pay period yet — it opens when crew clock out.
+                </p>
+              )}
+              <span className="mt-3 inline-flex items-center text-xs text-muted-foreground">
+                Go to payroll <ChevronRight className="ml-0.5 h-3 w-3" />
+              </span>
+            </CardContent>
+          </Card>
+        </Link>
+      </div>
     </div>
+  );
+}
+
+function AttnRow({
+  icon: Icon,
+  text,
+  href,
+  tone,
+}: {
+  icon: LucideIcon;
+  text: string;
+  href: string;
+  tone?: "warning";
+}) {
+  return (
+    <Link
+      href={href}
+      className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-muted/50"
+    >
+      <Icon className={`h-4 w-4 shrink-0 ${tone === "warning" ? "text-warning" : "text-muted-foreground"}`} />
+      <span className="flex-1">{text}</span>
+      <ChevronRight className="h-4 w-4 text-muted-foreground" />
+    </Link>
   );
 }

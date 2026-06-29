@@ -26,6 +26,9 @@ import { EditEventForm } from "@/components/admin/events/edit-event-form";
 import { JoinChatButton } from "@/components/admin/events/join-chat-button";
 import { ChatRoom } from "@/components/chat/chat-room";
 import { EventRoster } from "@/components/admin/schedule/event-roster";
+import { getEventLabour } from "@/lib/queries/timesheets";
+import { EventLabourSummary } from "@/components/admin/events/event-labour";
+import { scheduledMinutes } from "@/lib/time/duration";
 
 export const metadata = { title: "Event" };
 
@@ -37,7 +40,7 @@ export default async function EventDetailPage({
   const event = await getEvent(params.id);
   if (!event) notFound();
 
-  const [staff, user, crew, messages, rosterShifts, scheduleEmployees, classifications] =
+  const [staff, user, crew, messages, rosterShifts, scheduleEmployees, classifications, labour] =
     await Promise.all([
       listStaffProfiles(),
       getSessionUser(),
@@ -46,7 +49,13 @@ export default async function EventDetailPage({
       listEventRosterShifts(event.id),
       listScheduleEmployees(),
       listClassifications(),
+      getEventLabour(event.id),
     ]);
+
+  const scheduledTotal = rosterShifts.reduce(
+    (s, sh) => s + scheduledMinutes(sh.start_at, sh.end_at, sh.break_minutes),
+    0,
+  );
 
   const canManage = !!user?.roles.some((r) =>
     (EVENT_MANAGER_ROLES as readonly string[]).includes(r),
@@ -100,6 +109,7 @@ export default async function EventDetailPage({
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="roster">Roster ({rosterShifts.length})</TabsTrigger>
           <TabsTrigger value="crew">Crew ({crew.length})</TabsTrigger>
+          <TabsTrigger value="labour">Labour</TabsTrigger>
           <TabsTrigger value="chat">Site chat</TabsTrigger>
         </TabsList>
 
@@ -199,6 +209,10 @@ export default async function EventDetailPage({
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="labour" className="mt-4">
+          <EventLabourSummary scheduledMinutes={scheduledTotal} labour={labour} />
         </TabsContent>
 
         <TabsContent value="chat" className="mt-4">
