@@ -1,9 +1,14 @@
 import { redirect } from "next/navigation";
 import { getSessionUser, displayName, initials } from "@/lib/auth";
 import { ROLE_LABELS } from "@/lib/constants/roles";
+import {
+  listMyNotifications,
+  countUnreadNotifications,
+} from "@/lib/queries/employee";
 import { UserMenu } from "@/components/admin/user-menu";
 import { EmployeeBottomNav } from "@/components/employee/bottom-nav";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 
 export default async function EmployeeLayout({
   children,
@@ -12,6 +17,11 @@ export default async function EmployeeLayout({
 }) {
   const user = await getSessionUser();
   if (!user) redirect("/login");
+
+  const [notifications, unread] = await Promise.all([
+    listMyNotifications(),
+    countUnreadNotifications(),
+  ]);
 
   return (
     <div className="mx-auto flex min-h-screen max-w-lg flex-col bg-background">
@@ -22,13 +32,21 @@ export default async function EmployeeLayout({
           </span>
           <span className="font-semibold">Assemble</span>
         </div>
-        <UserMenu
-          name={displayName(user)}
-          email={user.email}
-          initials={initials(user)}
-          roleLabel={user.role ? ROLE_LABELS[user.role] : "—"}
-          avatarUrl={user.avatarUrl}
-        />
+        <div className="flex items-center gap-1">
+          <NotificationBell
+            userId={user.id}
+            surface="employee"
+            initialItems={notifications}
+            initialUnread={unread}
+          />
+          <UserMenu
+            name={displayName(user)}
+            email={user.email}
+            initials={initials(user)}
+            roleLabel={user.role ? ROLE_LABELS[user.role] : "—"}
+            avatarUrl={user.avatarUrl}
+          />
+        </div>
       </header>
 
       <div className="pt-2">

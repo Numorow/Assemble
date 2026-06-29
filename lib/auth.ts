@@ -7,6 +7,7 @@ export type SessionUser = {
   email: string | null;
   fullName: string | null;
   preferredName: string | null;
+  mobile: string | null;
   avatarUrl: string | null;
   roles: UserRole[];
   role: UserRole | null;
@@ -29,7 +30,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const [profileRes, rolesRes, employeeRes] = await Promise.all([
     supabase
       .from("profiles")
-      .select("email, full_name, preferred_name, avatar_url")
+      .select("email, full_name, preferred_name, mobile, avatar_url")
       .eq("id", user.id)
       .maybeSingle(),
     supabase.from("role_assignments").select("role").eq("user_id", user.id),
@@ -43,6 +44,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     email: profileRes.data?.email ?? user.email ?? null,
     fullName: profileRes.data?.full_name ?? null,
     preferredName: profileRes.data?.preferred_name ?? null,
+    mobile: profileRes.data?.mobile ?? null,
     avatarUrl: profileRes.data?.avatar_url ?? null,
     roles,
     role: primaryRole(roles),

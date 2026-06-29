@@ -1,9 +1,14 @@
 import { redirect } from "next/navigation";
 import { getSessionUser, displayName, initials } from "@/lib/auth";
 import { isAdminRole, ROLE_LABELS } from "@/lib/constants/roles";
+import {
+  listMyNotifications,
+  countUnreadNotifications,
+} from "@/lib/queries/employee";
 import { AdminSidebarNav } from "@/components/admin/sidebar";
 import { AdminMobileNav } from "@/components/admin/mobile-nav";
 import { UserMenu } from "@/components/admin/user-menu";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 
 export default async function AdminLayout({
   children,
@@ -13,6 +18,11 @@ export default async function AdminLayout({
   const user = await getSessionUser();
   if (!user) redirect("/login");
   if (!isAdminRole(user.role)) redirect("/app");
+
+  const [notifications, unread] = await Promise.all([
+    listMyNotifications(),
+    countUnreadNotifications(),
+  ]);
 
   return (
     <div className="min-h-screen bg-muted/30">
@@ -42,6 +52,12 @@ export default async function AdminLayout({
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur">
           <AdminMobileNav />
           <div className="flex-1" />
+          <NotificationBell
+            userId={user.id}
+            surface="admin"
+            initialItems={notifications}
+            initialUnread={unread}
+          />
           <UserMenu
             name={displayName(user)}
             email={user.email}

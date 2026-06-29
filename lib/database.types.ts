@@ -1357,6 +1357,17 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      clock_action: {
+        Args: {
+          p_shift_id: string
+          p_action: string
+          p_lat?: number
+          p_lng?: number
+          p_note?: string
+          p_device?: Json
+        }
+        Returns: Database["public"]["Tables"]["clock_entries"]["Row"]
+      }
       current_employee_id: { Args: never; Returns: string }
       has_role: {
         Args: { roles: Database["public"]["Enums"]["user_role"][] }
@@ -1366,6 +1377,10 @@ export type Database = {
       is_event_member: { Args: { event_id: string }; Returns: boolean }
       is_room_member: { Args: { room_id: string }; Returns: boolean }
       is_site_lead_of: { Args: { event_id: string }; Returns: boolean }
+      respond_to_shift: {
+        Args: { p_shift_id: string; p_accept: boolean }
+        Returns: Database["public"]["Tables"]["shifts"]["Row"]
+      }
     }
     Enums: {
       chat_member_role: "owner" | "admin" | "member"
