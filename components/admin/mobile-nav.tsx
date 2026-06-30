@@ -4,6 +4,7 @@ import { Menu } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { AdminSidebarNav } from "./sidebar";
+import { Logo } from "@/components/brand/logo";
 
 export function AdminMobileNav() {
   return (
@@ -19,10 +20,8 @@ export function AdminMobileNav() {
         className="w-64 border-sidebar-border bg-sidebar p-0 text-sidebar-foreground"
       >
         <SheetTitle className="flex items-center gap-2 px-5 pt-5 text-sidebar-foreground">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary-foreground text-sm font-extrabold text-primary">
-            A
-          </span>
-          <span className="font-semibold">Assemble</span>
+          <Logo size="md" />
+          <span className="font-display text-base tracking-wide">Assemble</span>
         </SheetTitle>
         <AdminSidebarNav />
       </SheetContent>

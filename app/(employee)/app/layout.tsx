@@ -9,6 +9,7 @@ import { UserMenu } from "@/components/admin/user-menu";
 import { EmployeeBottomNav } from "@/components/employee/bottom-nav";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { Logo } from "@/components/brand/logo";
 
 export default async function EmployeeLayout({
   children,
@@ -27,10 +28,8 @@ export default async function EmployeeLayout({
     <div className="mx-auto flex min-h-screen max-w-lg flex-col bg-background">
       <header className="pt-safe sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur">
         <div className="flex items-center gap-2">
-          <span className="grid h-7 w-7 place-items-center rounded-md bg-primary text-xs font-extrabold text-primary-foreground">
-            A
-          </span>
-          <span className="font-semibold">Assemble</span>
+          <Logo size="sm" />
+          <span className="font-display text-lg tracking-wide">Assemble</span>
         </div>
         <div className="flex items-center gap-1">
           <NotificationBell

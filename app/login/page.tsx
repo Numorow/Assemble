@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoginForm } from "@/components/auth/login-form";
+import { Logo } from "@/components/brand/logo";
+import { KyronLogo } from "@/components/brand/kyron-logo";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -10,10 +12,8 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-muted/40 px-4 py-10">
       <div className="mb-8 flex flex-col items-center text-center">
-        <div className="grid h-14 w-14 place-items-center rounded-2xl bg-primary text-2xl font-extrabold text-primary-foreground">
-          A
-        </div>
-        <h1 className="mt-4 text-2xl font-bold tracking-tight">Assemble</h1>
+        <Logo size="lg" />
+        <h1 className="mt-4 font-display text-3xl tracking-wide">Assemble</h1>
         <p className="text-sm text-muted-foreground">
           Crew. Rosters. Timesheets. Payroll-ready.
         </p>
@@ -41,9 +41,12 @@ export default function LoginPage() {
         </CardContent>
       </Card>
 
-      <p className="mt-6 text-xs text-muted-foreground">
-        A Kyron System · Internal use only
-      </p>
+      <div className="mt-8 flex flex-col items-center gap-2">
+        <KyronLogo className="h-5 opacity-80" />
+        <p className="text-xs text-muted-foreground">
+          An internal tool by Kyron Events · Internal use only
+        </p>
+      </div>
     </main>
   );
 }

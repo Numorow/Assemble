@@ -1,14 +1,22 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
+import { Poppins, Anton } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { Providers } from "./providers";
 import { PWARegister } from "@/components/pwa/pwa-register";
 import "./globals.css";
 
-const geistSans = localFont({
-  src: "./fonts/GeistVF.woff",
+// Kyron brand fonts — Poppins (body/UI) + Anton (display wordmark)
+const poppins = Poppins({
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600", "700"],
   variable: "--font-sans",
-  weight: "100 900",
+  display: "swap",
+});
+
+const anton = Anton({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-display",
   display: "swap",
 });
 
@@ -27,7 +35,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a0a0a",
+  themeColor: "#1e1c1a",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -40,7 +48,13 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={cn(geistSans.variable, "font-sans antialiased")}>
+      <body
+        className={cn(
+          poppins.variable,
+          anton.variable,
+          "font-sans antialiased",
+        )}
+      >
         <Providers>{children}</Providers>
         <PWARegister />
       </body>

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getSessionUser, displayName } from "@/lib/auth";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { SetPasswordForm } from "@/components/auth/set-password-form";
+import { Logo } from "@/components/brand/logo";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Welcome" };
@@ -13,9 +14,7 @@ export default async function WelcomePage() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-muted/40 px-4 py-10">
       <div className="mb-8 flex flex-col items-center text-center">
-        <div className="grid h-14 w-14 place-items-center rounded-2xl bg-primary text-2xl font-extrabold text-primary-foreground">
-          A
-        </div>
+        <Logo size="lg" />
         <h1 className="mt-4 text-2xl font-bold tracking-tight">
           Welcome, {displayName(user)}
         </h1>

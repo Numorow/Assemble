@@ -12,29 +12,51 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 0.75rem;
-        background: #0a0a0a;
+        gap: 0.85rem;
+        background: #1e1c1a;
         color: #fafafa;
         font-family: system-ui, -apple-system, sans-serif;
         text-align: center;
         padding: 1.5rem;
       }
       .mark {
-        width: 56px;
-        height: 56px;
-        border-radius: 16px;
-        background: #fafafa;
-        color: #0a0a0a;
+        width: 64px;
+        height: 64px;
+        border-radius: 18px;
+        background: #fcd700;
         display: grid;
         place-items: center;
-        font-weight: 800;
-        font-size: 28px;
       }
-      p { color: #a3a3a3; max-width: 22rem; }
+      .mark svg {
+        width: 40px;
+        height: 40px;
+      }
+      h1 {
+        font-size: 1.25rem;
+        margin: 0;
+      }
+      p {
+        color: #a3a3a3;
+        max-width: 22rem;
+      }
     </style>
   </head>
   <body>
-    <div class="mark">A</div>
+    <div class="mark">
+      <svg viewBox="0 0 100 100" fill="none" stroke="#1e1c1a" aria-label="Assemble">
+        <circle cx="50" cy="50" r="45" stroke-width="6" />
+        <g stroke-width="6" stroke-linecap="round">
+          <path d="M50 27 V40 M50 60 V73 M27 50 H40 M60 50 H73" />
+        </g>
+        <circle cx="50" cy="50" r="7.5" fill="#1e1c1a" stroke="none" />
+        <g fill="#1e1c1a" stroke="none">
+          <circle cx="50" cy="15" r="6.5" />
+          <circle cx="85" cy="50" r="6.5" />
+          <circle cx="50" cy="85" r="6.5" />
+          <circle cx="15" cy="50" r="6.5" />
+        </g>
+      </svg>
+    </div>
     <h1>You're offline</h1>
     <p>Assemble can't reach the network right now. Check your connection and try again.</p>
   </body>

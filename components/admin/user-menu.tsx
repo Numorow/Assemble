@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { LogOut, UserCircle } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { ThemeToggle } from "@/components/theme-toggle";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -54,6 +55,13 @@ export function UserMenu({
             Profile
           </Link>
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <div className="px-2 py-1.5">
+          <p className="mb-1.5 px-0.5 text-xs font-medium text-muted-foreground">
+            Theme
+          </p>
+          <ThemeToggle className="flex w-full justify-between" />
+        </div>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <form action="/auth/signout" method="post" className="w-full">

@@ -7,8 +7,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0a0a0a",
-  "theme_color": "#0a0a0a",
+  "background_color": "#1e1c1a",
+  "theme_color": "#1e1c1a",
   "categories": ["business", "productivity"],
   "icons": [
     {

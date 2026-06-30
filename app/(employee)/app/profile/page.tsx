@@ -16,6 +16,8 @@ import {
 import { AvailabilityManager } from "@/components/employee/availability-manager";
 import { DocumentManager } from "@/components/employee/document-manager";
 import { PushToggle } from "@/components/notifications/push-toggle";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { KyronLogo } from "@/components/brand/kyron-logo";
 
 export const metadata = { title: "Profile" };
 
@@ -88,6 +90,11 @@ export default async function ProfilePage() {
         <PushToggle />
       </Section>
 
+      {/* Appearance */}
+      <Section title="Appearance">
+        <ThemeToggle />
+      </Section>
+
       {/* Personal details */}
       <Section title="Personal details">
         {user.email && (
@@ -136,6 +143,13 @@ export default async function ProfilePage() {
           <LogOut className="mr-2 h-4 w-4" /> Sign out
         </Button>
       </form>
+
+      <div className="flex flex-col items-center gap-1.5 pt-2">
+        <KyronLogo className="h-4 opacity-70" />
+        <p className="text-[10px] text-muted-foreground">
+          An internal tool by Kyron Events
+        </p>
+      </div>
     </div>
   );
 }
