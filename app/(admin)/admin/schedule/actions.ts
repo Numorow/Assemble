@@ -190,6 +190,38 @@ export async function deleteDraftShift(id: string): Promise<Result> {
   return { ok: true };
 }
 
+/**
+ * Quick hard-delete of a shift from the schedule. Safe for drafts and for
+ * published shifts that haven't been worked yet; refuses once there are clock
+ * or timesheet records (those should be cancelled, not deleted).
+ */
+export async function deleteShift(id: string): Promise<Result> {
+  const user = await requireScheduler();
+  if (!user) return { error: "Not authorised" };
+  const supabase = await createClient();
+  const guard = await loadGuard(supabase, id, user.roles);
+  if ("error" in guard) return { error: guard.error };
+  const [clockRes, tsRes] = await Promise.all([
+    supabase
+      .from("clock_entries")
+      .select("id", { count: "exact", head: true })
+      .eq("shift_id", id),
+    supabase
+      .from("timesheets")
+      .select("id", { count: "exact", head: true })
+      .eq("shift_id", id),
+  ]);
+  if ((clockRes.count ?? 0) + (tsRes.count ?? 0) > 0)
+    return {
+      error:
+        "This shift has clock or timesheet records — cancel it instead of deleting.",
+    };
+  const { error } = await supabase.from("shifts").delete().eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/admin/schedule");
+  return { ok: true };
+}
+
 export async function publishShifts(
   ids: string[],
 ): Promise<Result<{ count?: number }>> {

@@ -11,6 +11,15 @@ import {
 } from "@dnd-kit/core";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { ShiftChip } from "./shift-chip";
 import { DayCell } from "./day-cell";
 import { CrewAvatar } from "./crew-avatar";
@@ -24,6 +33,7 @@ import {
   moveShift,
   assignEmployee,
   duplicateShift,
+  deleteShift,
 } from "@/app/(admin)/admin/schedule/actions";
 import type {
   ScheduleShift,
@@ -67,6 +77,7 @@ export function MonthGrid({
   const router = useRouter();
   const [shifts, setShifts] = useState(initialShifts);
   useEffect(() => setShifts(initialShifts), [initialShifts]);
+  const [pendingDelete, setPendingDelete] = useState<ScheduleShift | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
   );
@@ -202,6 +213,26 @@ export function MonthGrid({
     })();
   }
 
+  function performDelete(shift: ScheduleShift) {
+    const prev = shifts;
+    setShifts((cur) => cur.filter((s) => s.id !== shift.id));
+    void (async () => {
+      const r = await deleteShift(shift.id);
+      if (r.error) {
+        setShifts(prev);
+        toast.error(r.error);
+      } else {
+        toast.success("Shift deleted");
+        router.refresh();
+      }
+    })();
+  }
+
+  function requestDelete(shift: ScheduleShift) {
+    if (shift.published_at) setPendingDelete(shift);
+    else performDelete(shift);
+  }
+
   const rows: { empId: string; label: string; employee?: ScheduleEmployee }[] = [
     { empId: UNASSIGNED, label: "Unassigned" },
     ...employees.map((e) => ({ empId: e.id, label: empLabel(e), employee: e })),
@@ -213,6 +244,7 @@ export function MonthGrid({
   };
 
   return (
+    <>
     <DndContext sensors={sensors} onDragEnd={onDragEnd}>
       <div className="overflow-x-auto rounded-lg border bg-card">
         <div
@@ -273,6 +305,11 @@ export function MonthGrid({
                         shift={s}
                         warnSeverity={sevByShift.get(s.id) ?? null}
                         draggable={canManage && !s.locked}
+                        onDelete={
+                          canManage && !s.locked
+                            ? () => requestDelete(s)
+                            : undefined
+                        }
                         onOpen={() => openChip(s)}
                       />
                     ))}
@@ -284,5 +321,36 @@ export function MonthGrid({
         </div>
       </div>
     </DndContext>
+
+    <Dialog
+      open={!!pendingDelete}
+      onOpenChange={(o) => !o && setPendingDelete(null)}
+    >
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Delete this published shift?</DialogTitle>
+          <DialogDescription>
+            This shift has been published and crew may have been notified.
+            Deleting it removes it from the schedule and can&apos;t be undone.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setPendingDelete(null)}>
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={() => {
+              const s = pendingDelete;
+              setPendingDelete(null);
+              if (s) performDelete(s);
+            }}
+          >
+            Delete shift
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }
