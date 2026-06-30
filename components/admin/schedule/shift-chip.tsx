@@ -90,7 +90,7 @@ export function ShiftChip({
           }}
           title="Delete shift"
           aria-label="Delete shift"
-          className="absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-sm hover:border-destructive hover:bg-destructive hover:text-destructive-foreground group-hover:flex"
+          className="absolute bottom-0.5 right-0.5 z-10 hidden h-5 w-5 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-sm hover:border-destructive hover:bg-destructive hover:text-destructive-foreground group-hover:flex"
         >
           <Trash2 className="h-2.5 w-2.5" />
         </button>
