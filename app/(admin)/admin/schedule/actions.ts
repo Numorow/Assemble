@@ -8,7 +8,13 @@ import {
   UNLOCK_ROLES,
   type ShiftInput,
 } from "@/lib/constants/shifts";
-import { awstLocalInputToIso, moveIsoRangeToDay } from "@/lib/time/awst";
+import {
+  awstLocalInputToIso,
+  moveIsoRangeToDay,
+  formatAwstDate,
+  formatAwstTime,
+} from "@/lib/time/awst";
+import { sendEmail } from "@/lib/email/resend";
 
 type Result<T = unknown> = { ok?: boolean; error?: string } & T;
 
@@ -299,4 +305,111 @@ export async function duplicateShift(
   if (insErr) return { error: insErr.message };
   revalidatePath("/admin/schedule");
   return { ok: true, id: ins.id };
+}
+
+type ConfirmRow = {
+  start_at: string;
+  end_at: string;
+  location: string | null;
+  report_to: string | null;
+  notes: string | null;
+  event: { name: string } | null;
+  classification: { name: string } | null;
+  employee: {
+    id: string;
+    profile: {
+      full_name: string | null;
+      preferred_name: string | null;
+      email: string | null;
+    } | null;
+  } | null;
+};
+
+function buildCrewEmail(
+  name: string,
+  shifts: ConfirmRow[],
+): { subject: string; text: string } {
+  const lines = [
+    `Hi ${name},`,
+    "",
+    "Here are your confirmed Kyron Events shifts:",
+    "",
+  ];
+  for (const s of shifts) {
+    const head = [
+      `${formatAwstDate(s.start_at)} · ${formatAwstTime(s.start_at)}–${formatAwstTime(s.end_at)}`,
+      s.event?.name ?? "Shift",
+    ];
+    if (s.classification?.name) head.push(s.classification.name);
+    lines.push(`• ${head.join(" · ")}`);
+    if (s.location) lines.push(`    Location: ${s.location}`);
+    if (s.report_to) lines.push(`    Report to: ${s.report_to}`);
+    if (s.notes) lines.push(`    Notes: ${s.notes}`);
+  }
+  lines.push(
+    "",
+    "Open the Assemble app to accept your shifts. Times are AWST.",
+    "",
+    "— Kyron Events",
+  );
+  return {
+    subject: "Your Kyron Events shift confirmation",
+    text: lines.join("\n"),
+  };
+}
+
+/**
+ * Email each assigned crew member a confirmation listing their published,
+ * non-cancelled shifts (from the given shift ids), grouped per crew. Returns
+ * per-recipient counts. Sending runs via Resend (RESEND_API_KEY env).
+ */
+export async function sendShiftConfirmations(
+  ids: string[],
+): Promise<Result<{ sent?: number; failed?: number; skipped?: number }>> {
+  const user = await requireScheduler();
+  if (!user) return { error: "Not authorised" };
+  if (!ids.length) return { error: "No published shifts to send" };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("shifts")
+    .select(
+      "start_at, end_at, location, report_to, notes, " +
+        "event:events!shifts_event_id_fkey(name), " +
+        "classification:classifications!shifts_classification_id_fkey(name), " +
+        "employee:employees!shifts_assigned_employee_id_fkey(id, profile:profiles(full_name, preferred_name, email))",
+    )
+    .in("id", ids)
+    .not("assigned_employee_id", "is", null)
+    .neq("confirm_status", "cancelled")
+    .order("start_at");
+  if (error) return { error: error.message };
+
+  const rows = (data ?? []) as unknown as ConfirmRow[];
+  const byEmployee = new Map<string, ConfirmRow[]>();
+  for (const r of rows) {
+    const key = r.employee?.id;
+    if (!key) continue;
+    if (!byEmployee.has(key)) byEmployee.set(key, []);
+    byEmployee.get(key)!.push(r);
+  }
+
+  let sent = 0;
+  let failed = 0;
+  let skipped = 0;
+  for (const list of Array.from(byEmployee.values())) {
+    const profile = list[0].employee?.profile;
+    const email = profile?.email;
+    if (!email) {
+      skipped++;
+      continue;
+    }
+    const name = profile?.preferred_name || profile?.full_name || "there";
+    const { subject, text } = buildCrewEmail(name, list);
+    const res = await sendEmail({ to: email, subject, text });
+    if (res.ok) sent++;
+    else failed++;
+  }
+
+  return { ok: true, sent, failed, skipped };
 }

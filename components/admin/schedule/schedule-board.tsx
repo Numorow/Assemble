@@ -2,7 +2,14 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, ClipboardCopy, Plus, Send } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ClipboardCopy,
+  Mail,
+  Plus,
+  Send,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,7 +25,10 @@ import {
   SCHEDULE_VIEW_LABELS,
   type ScheduleView,
 } from "@/lib/constants/shifts";
-import { publishShifts } from "@/app/(admin)/admin/schedule/actions";
+import {
+  publishShifts,
+  sendShiftConfirmations,
+} from "@/app/(admin)/admin/schedule/actions";
 import { formatScheduleConfirmations } from "@/lib/scheduling/confirmation";
 import type { WarningCtx } from "@/lib/scheduling/conflicts";
 import type {
@@ -66,6 +76,7 @@ export function ScheduleBoard({
 }) {
   const router = useRouter();
   const [publishing, startPublish] = useTransition();
+  const [emailing, startEmail] = useTransition();
   const [createOpen, setCreateOpen] = useState(false);
   const [createPrefill, setCreatePrefill] = useState<CreatePrefill | undefined>();
   const [editShift, setEditShift] = useState<ScheduleShift | null>(null);
@@ -80,6 +91,17 @@ export function ScheduleBoard({
       shifts
         .filter((s) => s.confirm_status === "not_sent" && s.assigned_employee_id)
         .map((s) => s.id),
+    [shifts],
+  );
+
+  const publishedAssigned = useMemo(
+    () =>
+      shifts.filter(
+        (s) =>
+          s.published_at &&
+          s.assigned_employee_id &&
+          s.confirm_status !== "cancelled",
+      ),
     [shifts],
   );
 
@@ -137,6 +159,35 @@ export function ScheduleBoard({
     );
   }
 
+  function emailConfirmations() {
+    if (!publishedAssigned.length) {
+      toast.info("No published shifts to email");
+      return;
+    }
+    const crewCount = new Set(
+      publishedAssigned.map((s) => s.assigned_employee_id),
+    ).size;
+    if (
+      !window.confirm(
+        `Email shift confirmations to ${crewCount} crew member${crewCount === 1 ? "" : "s"} for this month's published shifts?`,
+      )
+    )
+      return;
+    startEmail(async () => {
+      const res = await sendShiftConfirmations(
+        publishedAssigned.map((s) => s.id),
+      );
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
+      const bits = [`Sent ${res.sent ?? 0}`];
+      if (res.failed) bits.push(`${res.failed} failed`);
+      if (res.skipped) bits.push(`${res.skipped} skipped (no email)`);
+      toast.success(`${bits.join(" · ")} confirmation email(s)`);
+    });
+  }
+
   const openCreate = (prefill?: CreatePrefill) => {
     setCreatePrefill(prefill);
     setCreateOpen(true);
@@ -164,6 +215,14 @@ export function ScheduleBoard({
             <Button variant="outline" onClick={copyConfirmations}>
               <ClipboardCopy className="mr-2 h-4 w-4" />
               Copy confirmations
+            </Button>
+            <Button
+              variant="outline"
+              onClick={emailConfirmations}
+              disabled={emailing}
+            >
+              <Mail className="mr-2 h-4 w-4" />
+              Email confirmations
             </Button>
             <Button onClick={() => openCreate(undefined)}>
               <Plus className="mr-2 h-4 w-4" />
