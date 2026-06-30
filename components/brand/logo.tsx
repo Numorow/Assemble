@@ -1,5 +1,4 @@
 import { cn } from "@/lib/utils";
-import { AssembleMark } from "./assemble-mark";
 
 const SIZES = {
   sm: "h-7 w-7 rounded-md p-1",
@@ -18,12 +17,17 @@ export function Logo({
   return (
     <span
       className={cn(
-        "grid shrink-0 place-items-center bg-primary text-primary-foreground",
+        "grid shrink-0 place-items-center bg-primary",
         SIZES[size],
         className,
       )}
     >
-      <AssembleMark className="h-full w-full" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/assemble-logo.png"
+        alt="Assemble"
+        className="h-full w-full object-contain"
+      />
     </span>
   );
 }
