@@ -37,13 +37,13 @@ export function ShiftChip({
         {...(draggable ? listeners : {})}
         {...attributes}
         className={cn(
-          "flex w-full flex-col gap-0.5 rounded-md border bg-card px-1.5 py-1 text-left text-[11px] leading-tight transition-colors hover:border-foreground/30",
+          "flex w-full min-w-0 flex-col gap-0.5 rounded-md border bg-card px-1.5 py-1 text-left text-[11px] leading-tight transition-colors hover:border-foreground/30",
           draggable && "cursor-grab active:cursor-grabbing",
           isDragging && "opacity-50",
           shift.confirm_status === "cancelled" && "opacity-50 line-through",
         )}
       >
-        <div className="flex items-center gap-1">
+        <div className="flex min-w-0 items-center gap-1">
           {warnSeverity === "block" || warnSeverity === "warn" ? (
             <span
               className={cn(

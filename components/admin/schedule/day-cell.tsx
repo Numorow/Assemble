@@ -24,7 +24,7 @@ export function DayCell({
     <div
       ref={setNodeRef}
       className={cn(
-        "group/cell relative min-h-[3.5rem] border-b border-r p-1",
+        "group/cell relative min-h-[3.5rem] min-w-0 border-b border-r p-1",
         isWeekend && "bg-muted/30",
         isHoliday && "bg-warning/5",
         isOver && "bg-info/10 ring-1 ring-inset ring-info",

@@ -246,15 +246,15 @@ export function MonthGrid({
   return (
     <>
     <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-      <div className="overflow-x-auto rounded-lg border bg-card">
+      <div className="overflow-x-hidden rounded-lg border bg-card">
         <div
-          className="grid min-w-max text-xs"
+          className="grid w-full text-xs"
           style={{
-            gridTemplateColumns: `11rem repeat(${days.length}, minmax(5rem, 1fr))`,
+            gridTemplateColumns: `11rem repeat(${days.length}, minmax(0, 1fr))`,
           }}
         >
           {/* Header */}
-          <div className="sticky left-0 z-20 border-b border-r bg-card p-2 font-semibold">
+          <div className="border-b border-r bg-card p-2 font-semibold">
             Crew
           </div>
           {days.map((d) => (
@@ -274,7 +274,7 @@ export function MonthGrid({
           {/* Rows */}
           {rows.map((row) => (
             <Fragment key={row.empId}>
-              <div className="sticky left-0 z-10 flex items-center gap-2 border-b border-r bg-card p-2 font-medium">
+              <div className="flex items-center gap-2 border-b border-r bg-card p-2 font-medium">
                 {row.employee ? (
                   <CrewAvatar
                     name={row.label}

@@ -3,6 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
   ClipboardCopy,
@@ -232,36 +233,38 @@ export function ScheduleBoard({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        {/* View switch */}
-        <div className="inline-flex rounded-lg border p-0.5">
-          {SCHEDULE_VIEWS.map((v) => (
-            <button
-              key={v}
-              onClick={() => go({ view: v })}
-              className={cn(
-                "rounded-md px-3 py-1 text-sm font-medium transition-colors",
-                v === view
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {SCHEDULE_VIEW_LABELS[v]}
-            </button>
-          ))}
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* View switch */}
+          <div className="inline-flex rounded-lg border p-0.5">
+            {SCHEDULE_VIEWS.map((v) => (
+              <button
+                key={v}
+                onClick={() => go({ view: v })}
+                className={cn(
+                  "rounded-md px-3 py-1 text-sm font-medium transition-colors",
+                  v === view
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {SCHEDULE_VIEW_LABELS[v]}
+              </button>
+            ))}
+          </div>
 
-        {/* Month nav */}
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" onClick={() => step(-1)}>
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <span className="min-w-36 text-center text-sm font-medium">
-            {periodLabel}
-          </span>
-          <Button variant="ghost" size="icon" onClick={() => step(1)}>
-            <ChevronRight className="h-4 w-4" />
-          </Button>
+          {/* Month nav */}
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="icon" onClick={() => step(-1)}>
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <span className="min-w-36 text-center text-sm font-medium">
+              {periodLabel}
+            </span>
+            <Button variant="ghost" size="icon" onClick={() => step(1)}>
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
 
         {/* Event filter */}
@@ -269,7 +272,8 @@ export function ScheduleBoard({
           value={eventId ?? "all"}
           onValueChange={(v) => go({ eventId: v === "all" ? null : v })}
         >
-          <SelectTrigger className="w-56">
+          <SelectTrigger className="w-auto min-w-44 max-w-64 gap-2 rounded-full border-input bg-card px-3 shadow-sm">
+            <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" />
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
