@@ -43,6 +43,18 @@ export async function listClassifications(): Promise<
   return data ?? [];
 }
 
+export async function listLicenceTypes(): Promise<
+  { id: string; name: string }[]
+> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("licence_types")
+    .select("id, name")
+    .eq("active", true)
+    .order("name");
+  return data ?? [];
+}
+
 export type EmployeeDetail = {
   id: string;
   profile_id: string;

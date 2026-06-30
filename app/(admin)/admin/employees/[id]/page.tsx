@@ -6,7 +6,11 @@ import {
   ShieldCheck,
   CalendarClock,
 } from "lucide-react";
-import { getEmployeeDetail, listClassifications } from "@/lib/queries/employees";
+import {
+  getEmployeeDetail,
+  listClassifications,
+  listLicenceTypes,
+} from "@/lib/queries/employees";
 import { getSessionUser } from "@/lib/auth";
 import { EMPLOYMENT_TYPE_LABELS } from "@/lib/constants/employees";
 import { ROLE_LABELS } from "@/lib/constants/roles";
@@ -18,6 +22,7 @@ import { EmployeeStatusSelect } from "@/components/admin/employees/employee-stat
 import { OnboardingChecklist } from "@/components/admin/employees/onboarding-checklist";
 import { EditEmployeeForm } from "@/components/admin/employees/edit-employee-form";
 import { DeleteEmployeeButton } from "@/components/admin/employees/delete-employee-button";
+import { LicenceManager } from "@/components/admin/employees/licence-manager";
 
 export const metadata = { title: "Employee" };
 
@@ -35,9 +40,10 @@ export default async function EmployeeDetailPage({
 }: {
   params: { id: string };
 }) {
-  const [employee, classifications, user] = await Promise.all([
+  const [employee, classifications, licenceTypes, user] = await Promise.all([
     getEmployeeDetail(params.id),
     listClassifications(),
+    listLicenceTypes(),
     getSessionUser(),
   ]);
   if (!employee) notFound();
@@ -165,28 +171,12 @@ export default async function EmployeeDetailPage({
               <h2 className="text-sm font-semibold">Licences &amp; tickets</h2>
               <ShieldCheck className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
-            <CardContent className="p-5 pt-0 text-sm">
-              {employee.licences.length ? (
-                <ul className="space-y-2">
-                  {employee.licences.map((l) => (
-                    <li key={l.id} className="flex justify-between gap-2">
-                      <span className="truncate">
-                        {l.licence_type?.name ?? "Licence"}
-                        {l.number ? ` · ${l.number}` : ""}
-                      </span>
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        {l.expiry_date
-                          ? `exp ${formatDate(l.expiry_date)}`
-                          : l.verified
-                            ? "verified"
-                            : "—"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-muted-foreground">No licences on file.</p>
-              )}
+            <CardContent className="p-5 pt-0">
+              <LicenceManager
+                employeeId={employee.id}
+                licences={employee.licences}
+                licenceTypes={licenceTypes}
+              />
             </CardContent>
           </Card>
 

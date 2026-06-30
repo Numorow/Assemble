@@ -80,21 +80,45 @@ export async function markNotificationsRead(ids?: string[]): Promise<Result> {
 }
 
 export async function updateMyProfile(input: {
+  fullName?: string;
   preferredName?: string;
   mobile?: string;
 }): Promise<Result> {
   const user = await getSessionUser();
   if (!user) return { error: "Not signed in" };
   const supabase = await createClient();
+  const patch: {
+    full_name?: string | null;
+    preferred_name: string | null;
+    mobile: string | null;
+  } = {
+    preferred_name: input.preferredName?.trim() || null,
+    mobile: input.mobile?.trim() || null,
+  };
+  // Only touch full_name when the caller supplies it (so partial updates don't wipe it).
+  if (input.fullName !== undefined) patch.full_name = input.fullName.trim() || null;
+  const { error } = await supabase.from("profiles").update(patch).eq("id", user.id);
+  if (error) return { error: error.message };
+  revalidatePath("/app/profile");
+  revalidatePath("/admin/account");
+  return { ok: true };
+}
+
+/** Persist a new avatar URL (file already uploaded to the `avatars` bucket client-side). */
+export async function setMyAvatarUrl(url: string): Promise<Result> {
+  const user = await getSessionUser();
+  if (!user) return { error: "Not signed in" };
+  // Only accept public URLs from our own avatars bucket — never an arbitrary string.
+  const prefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/`;
+  if (!url.startsWith(prefix)) return { error: "Invalid avatar URL" };
+  const supabase = await createClient();
   const { error } = await supabase
     .from("profiles")
-    .update({
-      preferred_name: input.preferredName?.trim() || null,
-      mobile: input.mobile?.trim() || null,
-    })
+    .update({ avatar_url: url })
     .eq("id", user.id);
   if (error) return { error: error.message };
   revalidatePath("/app/profile");
+  revalidatePath("/admin/account");
   return { ok: true };
 }
 
@@ -146,11 +170,43 @@ export async function addAvailability(input: {
   return { ok: true };
 }
 
+export async function updateAvailability(
+  id: string,
+  input: { startLocal: string; endLocal: string; kind: string; note?: string },
+): Promise<Result> {
+  const user = await getSessionUser();
+  if (!user) return { error: "Not signed in" };
+  if (!user.employeeId) return { error: "No crew profile linked yet" };
+  const start = awstLocalInputToIso(input.startLocal);
+  const end = awstLocalInputToIso(input.endLocal);
+  if (new Date(start) >= new Date(end))
+    return { error: "End must be after start" };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("availability")
+    .update({
+      start_at: start,
+      end_at: end,
+      kind: input.kind,
+      note: input.note?.trim() || null,
+    })
+    .eq("id", id)
+    .eq("employee_id", user.employeeId);
+  if (error) return { error: error.message };
+  revalidatePath("/app/profile");
+  return { ok: true };
+}
+
 export async function deleteAvailability(id: string): Promise<Result> {
   const user = await getSessionUser();
   if (!user) return { error: "Not signed in" };
+  if (!user.employeeId) return { error: "No crew profile linked yet" };
   const supabase = await createClient();
-  const { error } = await supabase.from("availability").delete().eq("id", id);
+  const { error } = await supabase
+    .from("availability")
+    .delete()
+    .eq("id", id)
+    .eq("employee_id", user.employeeId);
   if (error) return { error: error.message };
   revalidatePath("/app/profile");
   return { ok: true };

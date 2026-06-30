@@ -54,8 +54,13 @@ export function DocumentManager({
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) start(() => upload(file));
     e.target.value = "";
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("File too large (max 10MB)");
+      return;
+    }
+    start(() => upload(file));
   };
 
   const upload = async (file: File) => {

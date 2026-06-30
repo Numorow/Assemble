@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, X } from "lucide-react";
+import { Loader2, Pencil, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,24 +15,63 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { formatAwstDate, formatAwstTime } from "@/lib/time/awst";
+import {
+  awstLocalInputToIso,
+  formatAwstDate,
+  formatAwstTime,
+  isoToAwstLocalInput,
+} from "@/lib/time/awst";
 import {
   AVAILABILITY_KINDS,
   AVAILABILITY_LABELS,
   AVAILABILITY_STYLES,
   type AvailabilityKind,
 } from "@/lib/constants/availability";
-import { addAvailability, deleteAvailability } from "@/app/(employee)/app/actions";
+import {
+  addAvailability,
+  updateAvailability,
+  deleteAvailability,
+} from "@/app/(employee)/app/actions";
 import type { AvailabilityBlock } from "@/lib/queries/employee";
 
+const DEFAULT_KIND: AvailabilityKind = "unavailable";
+
 export function AvailabilityManager({ blocks }: { blocks: AvailabilityBlock[] }) {
-  const [adding, setAdding] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [startLocal, setStartLocal] = useState("");
   const [endLocal, setEndLocal] = useState("");
-  const [kind, setKind] = useState<AvailabilityKind>("unavailable");
+  const [kind, setKind] = useState<AvailabilityKind>(DEFAULT_KIND);
   const [note, setNote] = useState("");
   const [pending, start] = useTransition();
   const router = useRouter();
+
+  const openAdd = () => {
+    setEditingId(null);
+    setStartLocal("");
+    setEndLocal("");
+    setKind(DEFAULT_KIND);
+    setNote("");
+    setFormOpen(true);
+  };
+
+  const openEdit = (b: AvailabilityBlock) => {
+    setEditingId(b.id);
+    setStartLocal(isoToAwstLocalInput(b.start_at));
+    setEndLocal(isoToAwstLocalInput(b.end_at));
+    setKind(b.kind as AvailabilityKind);
+    setNote(b.note ?? "");
+    setFormOpen(true);
+  };
+
+  const closeForm = () => {
+    setFormOpen(false);
+    setEditingId(null);
+    setStartLocal("");
+    setEndLocal("");
+    setKind(DEFAULT_KIND);
+    setNote("");
+  };
 
   const submit = () =>
     start(async () => {
@@ -40,16 +79,24 @@ export function AvailabilityManager({ blocks }: { blocks: AvailabilityBlock[] })
         toast.error("Pick a start and end");
         return;
       }
-      const res = await addAvailability({ startLocal, endLocal, kind, note });
-      if (res.error) toast.error(res.error);
-      else {
-        toast.success("Availability added");
-        setAdding(false);
-        setStartLocal("");
-        setEndLocal("");
-        setNote("");
-        router.refresh();
+      if (
+        new Date(awstLocalInputToIso(startLocal)) >=
+        new Date(awstLocalInputToIso(endLocal))
+      ) {
+        toast.error("End must be after start");
+        return;
       }
+      const input = { startLocal, endLocal, kind, note };
+      const res = editingId
+        ? await updateAvailability(editingId, input)
+        : await addAvailability(input);
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(editingId ? "Availability updated" : "Availability added");
+      closeForm();
+      router.refresh();
     });
 
   const remove = (id: string) =>
@@ -61,7 +108,7 @@ export function AvailabilityManager({ blocks }: { blocks: AvailabilityBlock[] })
 
   return (
     <div className="space-y-3">
-      {blocks.length === 0 && !adding && (
+      {blocks.length === 0 && !formOpen && (
         <p className="text-sm text-muted-foreground">
           No availability set. Let the team know when you can&apos;t work.
         </p>
@@ -92,6 +139,15 @@ export function AvailabilityManager({ blocks }: { blocks: AvailabilityBlock[] })
             </div>
             <button
               type="button"
+              onClick={() => openEdit(b)}
+              disabled={pending}
+              className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+              aria-label="Edit"
+            >
+              <Pencil className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
               onClick={() => remove(b.id)}
               disabled={pending}
               className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive disabled:opacity-50"
@@ -103,7 +159,7 @@ export function AvailabilityManager({ blocks }: { blocks: AvailabilityBlock[] })
         );
       })}
 
-      {adding ? (
+      {formOpen ? (
         <div className="space-y-3 rounded-lg border p-3">
           <div className="space-y-1.5">
             <Label>Status</Label>
@@ -112,9 +168,9 @@ export function AvailabilityManager({ blocks }: { blocks: AvailabilityBlock[] })
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {AVAILABILITY_KINDS.map((k) => (
-                  <SelectItem key={k} value={k}>
-                    {AVAILABILITY_LABELS[k]}
+                {AVAILABILITY_KINDS.map((kk) => (
+                  <SelectItem key={kk} value={kk}>
+                    {AVAILABILITY_LABELS[kk]}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -145,21 +201,23 @@ export function AvailabilityManager({ blocks }: { blocks: AvailabilityBlock[] })
             <Input
               id="avn"
               value={note}
+              maxLength={200}
               onChange={(e) => setNote(e.target.value)}
               placeholder="e.g. available after 4pm"
             />
           </div>
           <div className="flex gap-2">
             <Button onClick={submit} disabled={pending} className="flex-1">
-              Add
+              {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {editingId ? "Save changes" : "Add"}
             </Button>
-            <Button variant="outline" onClick={() => setAdding(false)} disabled={pending}>
+            <Button variant="outline" onClick={closeForm} disabled={pending}>
               Cancel
             </Button>
           </div>
         </div>
       ) : (
-        <Button variant="outline" className="w-full" onClick={() => setAdding(true)}>
+        <Button variant="outline" className="w-full" onClick={openAdd}>
           <Plus className="mr-2 h-4 w-4" /> Add availability
         </Button>
       )}

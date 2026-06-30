@@ -1,4 +1,4 @@
-import { LogOut } from "lucide-react";
+import { LogOut, Lock } from "lucide-react";
 import { getSessionUser, displayName, initials } from "@/lib/auth";
 import { ROLE_LABELS } from "@/lib/constants/roles";
 import {
@@ -6,7 +6,7 @@ import {
   listMyAvailability,
   listMyDocuments,
 } from "@/lib/queries/employee";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarUpload } from "@/components/profile/avatar-upload";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -59,10 +59,12 @@ export default async function ProfilePage() {
     <div className="space-y-4 py-3">
       {/* Identity */}
       <div className="flex items-center gap-3">
-        <Avatar className="h-14 w-14">
-          {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt={displayName(user)} />}
-          <AvatarFallback className="text-lg">{initials(user)}</AvatarFallback>
-        </Avatar>
+        <AvatarUpload
+          userId={user.id}
+          avatarUrl={user.avatarUrl}
+          name={displayName(user)}
+          initials={initials(user)}
+        />
         <div className="min-w-0">
           <h1 className="truncate text-xl font-bold tracking-tight">
             {displayName(user)}
@@ -88,21 +90,15 @@ export default async function ProfilePage() {
 
       {/* Personal details */}
       <Section title="Personal details">
-        <div className="space-y-1 text-sm">
-          {user.fullName && (
-            <p>
-              <span className="text-muted-foreground">Name: </span>
-              {user.fullName}
-            </p>
-          )}
-          {user.email && (
-            <p className="truncate">
-              <span className="text-muted-foreground">Email: </span>
-              {user.email}
-            </p>
-          )}
-        </div>
+        {user.email && (
+          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <Lock className="h-3 w-3 shrink-0" />
+            <span className="truncate">{user.email}</span>
+            <span className="shrink-0 text-xs">· read-only</span>
+          </p>
+        )}
         <ProfileForm
+          fullName={user.fullName ?? ""}
           preferredName={user.preferredName ?? ""}
           mobile={user.mobile ?? ""}
         />

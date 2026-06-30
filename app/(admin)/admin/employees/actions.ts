@@ -219,3 +219,56 @@ export async function updateEmployeeDetails(
   revalidatePath(`/admin/employees/${employeeId}`);
   return { ok: true };
 }
+
+export async function addLicence(input: {
+  employeeId: string;
+  licenceTypeId: string;
+  number?: string;
+  expiryDate?: string;
+}): Promise<ActionResult> {
+  if (!(await requireAdmin())) return { error: "Not authorised" };
+  if (!input.licenceTypeId) return { error: "Licence type is required" };
+  const supabase = await createClient();
+  const { error } = await supabase.from("licences").insert({
+    employee_id: input.employeeId,
+    licence_type_id: input.licenceTypeId,
+    number: input.number?.trim() || null,
+    expiry_date: input.expiryDate || null,
+  });
+  if (error) return { error: error.message };
+  revalidatePath(`/admin/employees/${input.employeeId}`);
+  return { ok: true };
+}
+
+export async function setLicenceVerified(
+  id: string,
+  verified: boolean,
+  employeeId: string,
+): Promise<ActionResult> {
+  if (!(await requireAdmin())) return { error: "Not authorised" };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("licences")
+    .update({ verified })
+    .eq("id", id)
+    .eq("employee_id", employeeId);
+  if (error) return { error: error.message };
+  revalidatePath(`/admin/employees/${employeeId}`);
+  return { ok: true };
+}
+
+export async function deleteLicence(
+  id: string,
+  employeeId: string,
+): Promise<ActionResult> {
+  if (!(await requireAdmin())) return { error: "Not authorised" };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("licences")
+    .delete()
+    .eq("id", id)
+    .eq("employee_id", employeeId);
+  if (error) return { error: error.message };
+  revalidatePath(`/admin/employees/${employeeId}`);
+  return { ok: true };
+}
