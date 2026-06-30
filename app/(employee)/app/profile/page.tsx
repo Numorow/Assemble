@@ -145,7 +145,7 @@ export default async function ProfilePage() {
       </form>
 
       <div className="flex flex-col items-center gap-1.5 pt-2">
-        <KyronLogo className="h-4 opacity-70" />
+        <KyronLogo className="h-[19px] opacity-70" />
         <p className="text-[10px] text-muted-foreground">
           An internal tool by Kyron Events
         </p>

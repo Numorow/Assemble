@@ -35,8 +35,8 @@ export default async function AdminLayout({
         {/* Brand cluster: logo + Kyron wordmark + Dashboard, desktop only */}
         <div className="hidden items-center gap-3 md:flex">
           <Link href="/admin" className="flex items-center gap-2.5">
-            <Logo size="md" />
-            <KyronLogo tone="onDark" className="h-6 opacity-90" />
+            <Logo size="md" tone="onDark" />
+            <KyronLogo tone="onDark" className="h-[29px] opacity-90" />
           </Link>
           <div className="h-6 w-px bg-sidebar-border" />
           <AdminDashboardLink />

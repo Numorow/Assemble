@@ -1,32 +1,34 @@
 import { cn } from "@/lib/utils";
 
 const SIZES = {
-  sm: "h-7 w-7 rounded-md p-1",
-  md: "h-8 w-8 rounded-lg p-1.5",
-  lg: "h-14 w-14 rounded-2xl p-2.5",
+  sm: "h-[45px] w-[45px]",
+  md: "h-[51px] w-[51px]",
+  lg: "h-[90px] w-[90px]",
 } as const;
 
-/** The Assemble hero mark in a gold brand badge. Drop-in for the old "A" badges. */
+/** The Assemble hero mark — white on transparent, no badge. */
 export function Logo({
   size = "md",
+  tone = "auto",
   className,
 }: {
   size?: keyof typeof SIZES;
+  /** "auto" inverts to dark on light surfaces so it stays visible; "onDark" keeps it white for fixed-dark surfaces (e.g. the always-charcoal admin header). */
+  tone?: "auto" | "onDark";
   className?: string;
 }) {
   return (
     <span
-      className={cn(
-        "grid shrink-0 place-items-center bg-primary",
-        SIZES[size],
-        className,
-      )}
+      className={cn("grid shrink-0 place-items-center", SIZES[size], className)}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/assemble-logo.png"
         alt="Assemble"
-        className="h-full w-full object-contain"
+        className={cn(
+          "h-full w-full object-contain",
+          tone === "auto" && "invert dark:invert-0",
+        )}
       />
     </span>
   );

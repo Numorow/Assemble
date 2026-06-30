@@ -1,22 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Poppins, Anton } from "next/font/google";
+import { Inter } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { Providers } from "./providers";
 import { PWARegister } from "@/components/pwa/pwa-register";
 import "./globals.css";
 
-// Kyron brand fonts — Poppins (body/UI) + Anton (display wordmark)
-const poppins = Poppins({
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
-  display: "swap",
-});
-
-const anton = Anton({
-  subsets: ["latin"],
-  weight: "400",
-  variable: "--font-display",
   display: "swap",
 });
 
@@ -48,13 +40,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body
-        className={cn(
-          poppins.variable,
-          anton.variable,
-          "font-sans antialiased",
-        )}
-      >
+      <body className={cn(inter.variable, "font-sans antialiased")}>
         <Providers>{children}</Providers>
         <PWARegister />
       </body>

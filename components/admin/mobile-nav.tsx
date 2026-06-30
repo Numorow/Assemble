@@ -20,8 +20,10 @@ export function AdminMobileNav() {
         className="w-64 border-sidebar-border bg-sidebar p-0 text-sidebar-foreground"
       >
         <SheetTitle className="flex items-center gap-2 px-5 pt-5 text-sidebar-foreground">
-          <Logo size="md" />
-          <span className="font-display text-base tracking-wide">Assemble</span>
+          <Logo size="md" tone="onDark" />
+          <span className="font-display text-base font-bold tracking-wide text-primary">
+            assemble
+          </span>
         </SheetTitle>
         <AdminSidebarNav />
       </SheetContent>
