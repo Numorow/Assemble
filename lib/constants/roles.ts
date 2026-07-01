@@ -33,6 +33,13 @@ export const ADMIN_ROLES: UserRole[] = [
   "read_only_manager",
 ];
 
+/** Matches is_admin() (super_admin + admin only) — the same DB-level boundary
+ *  already used for documents/licences RLS. Used for the admin presence
+ *  roster so no additional role_assignments RLS is needed: the existing
+ *  role_assignments_select policy (`user_id = auth.uid() OR is_admin()`)
+ *  already lets exactly this audience read every row. */
+export const PRESENCE_ROLES: UserRole[] = ["super_admin", "admin"];
+
 export function primaryRole(roles: UserRole[]): UserRole | null {
   for (const r of ROLE_PRIORITY) {
     if (roles.includes(r)) return r;

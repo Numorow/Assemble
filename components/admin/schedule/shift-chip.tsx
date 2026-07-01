@@ -4,7 +4,12 @@ import { useDraggable } from "@dnd-kit/core";
 import { Lock, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatAwstTime } from "@/lib/time/awst";
-import { CLOCK_STATUS_DOT, CLOCK_STATUS_LABELS } from "@/lib/constants/shifts";
+import {
+  CLOCK_STATUS_DOT,
+  CLOCK_STATUS_LABELS,
+  getShiftGlow,
+  SHIFT_GLOW_CLASSES,
+} from "@/lib/constants/shifts";
 import type { ScheduleShift } from "@/lib/queries/schedule";
 
 export function ShiftChip({
@@ -27,6 +32,8 @@ export function ShiftChip({
     ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)`, zIndex: 50 }
     : undefined;
 
+  const glow = getShiftGlow(shift);
+
   return (
     <div className="group relative">
       <button
@@ -41,6 +48,7 @@ export function ShiftChip({
           draggable && "cursor-grab active:cursor-grabbing",
           isDragging && "opacity-50",
           shift.confirm_status === "cancelled" && "opacity-50 line-through",
+          glow && SHIFT_GLOW_CLASSES[glow],
         )}
       >
         <div className="flex min-w-0 items-center gap-1">

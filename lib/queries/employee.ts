@@ -215,6 +215,30 @@ export async function listMyNotifications(
   return (data ?? []) as AppNotification[];
 }
 
+export type MyLicence = {
+  id: string;
+  number: string | null;
+  issued_date: string | null;
+  expiry_date: string | null;
+  verified: boolean;
+  licence_type: { id: string; name: string } | null;
+  document: { id: string; storage_path: string; original_filename: string | null } | null;
+};
+
+export async function listMyLicences(employeeId: string): Promise<MyLicence[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("licences")
+    .select(
+      "id, number, issued_date, expiry_date, verified, " +
+        "licence_type:licence_types(id, name), " +
+        "document:documents(id, storage_path, original_filename)",
+    )
+    .eq("employee_id", employeeId)
+    .order("created_at", { ascending: false });
+  return (data ?? []) as unknown as MyLicence[];
+}
+
 export async function countUnreadNotifications(): Promise<number> {
   const supabase = await createClient();
   const { count } = await supabase

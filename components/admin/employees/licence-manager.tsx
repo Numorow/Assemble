@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Loader2, Plus, Trash2 } from "lucide-react";
+import { Check, ExternalLink, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/format";
+import { createClient } from "@/lib/supabase/client";
 import {
   addLicence,
   deleteLicence,
@@ -28,6 +29,7 @@ type Licence = {
   expiry_date: string | null;
   verified: boolean;
   licence_type: { name: string } | null;
+  document: { id: string; storage_path: string } | null;
 };
 
 export function LicenceManager({
@@ -40,11 +42,23 @@ export function LicenceManager({
   licenceTypes: { id: string; name: string }[];
 }) {
   const router = useRouter();
+  const supabase = createClient();
   const [pending, start] = useTransition();
   const [adding, setAdding] = useState(false);
   const [typeId, setTypeId] = useState("");
   const [number, setNumber] = useState("");
   const [expiry, setExpiry] = useState("");
+
+  const view = async (path: string) => {
+    const { data, error } = await supabase.storage
+      .from("documents")
+      .createSignedUrl(path, 60);
+    if (error || !data) {
+      toast.error("Couldn't open document");
+      return;
+    }
+    window.open(data.signedUrl, "_blank", "noopener");
+  };
 
   const closeForm = () => {
     setAdding(false);
@@ -110,6 +124,16 @@ export function LicenceManager({
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1">
+                {l.document && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    title="View document"
+                    onClick={() => view(l.document!.storage_path)}
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   size="sm"

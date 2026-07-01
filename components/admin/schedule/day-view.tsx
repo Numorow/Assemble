@@ -13,6 +13,8 @@ import {
 import { ConfirmBadge, ClockBadge } from "./shift-status-badges";
 import { CrewAvatar } from "./crew-avatar";
 import { awstDayKey, formatAwstTime } from "@/lib/time/awst";
+import { cn } from "@/lib/utils";
+import { getShiftGlow, SHIFT_GLOW_ROW_CLASSES } from "@/lib/constants/shifts";
 import type { ScheduleShift } from "@/lib/queries/schedule";
 
 function empName(s: ScheduleShift) {
@@ -63,13 +65,20 @@ export function DayView({
           </TableHeader>
           <TableBody>
             {rows.length ? (
-              rows.map((s) => (
+              rows.map((s) => {
+                const glow = getShiftGlow(s);
+                return (
                 <TableRow
                   key={s.id}
                   className="cursor-pointer"
                   onClick={() => onOpenShift(s)}
                 >
-                  <TableCell className="font-medium">
+                  <TableCell
+                    className={cn(
+                      "font-medium",
+                      glow && SHIFT_GLOW_ROW_CLASSES[glow],
+                    )}
+                  >
                     <span className="flex items-center gap-2">
                       <CrewAvatar
                         name={empName(s)}
@@ -90,7 +99,8 @@ export function DayView({
                     <ClockBadge status={s.clock_status} />
                   </TableCell>
                 </TableRow>
-              ))
+                );
+              })
             ) : (
               <TableRow>
                 <TableCell

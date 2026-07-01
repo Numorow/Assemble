@@ -13,9 +13,12 @@ import {
 } from "lucide-react";
 import { getSessionUser, displayName } from "@/lib/auth";
 import { getDashboard } from "@/lib/queries/dashboard";
+import { listPresenceRoster } from "@/lib/queries/team";
+import { PRESENCE_ROLES } from "@/lib/constants/roles";
 import { formatAwstTime } from "@/lib/time/awst";
 import { minutesToHm } from "@/lib/time/duration";
 import { Card, CardContent } from "@/components/ui/card";
+import { TeamPresence } from "@/components/admin/team-presence";
 import {
   ConfirmBadge,
   ClockBadge,
@@ -64,8 +67,13 @@ const crew = (s: { employee: { profile: { full_name: string | null; preferred_na
   s.employee?.profile?.preferred_name || s.employee?.profile?.full_name || "Unassigned";
 
 export default async function AdminDashboardPage() {
-  const [user, d] = await Promise.all([getSessionUser(), getDashboard()]);
+  const [user, d, roster] = await Promise.all([
+    getSessionUser(),
+    getDashboard(),
+    listPresenceRoster(),
+  ]);
   const c = d.counts;
+  const showPresence = !!user && PRESENCE_ROLES.includes(user.role as (typeof PRESENCE_ROLES)[number]);
 
   return (
     <div className="space-y-6">
@@ -182,6 +190,13 @@ export default async function AdminDashboardPage() {
           </Card>
         </Link>
       </div>
+
+      {showPresence && user && (
+        <TeamPresence
+          roster={roster}
+          self={{ user_id: user.id, name: displayName(user), avatar_url: user.avatarUrl }}
+        />
+      )}
     </div>
   );
 }

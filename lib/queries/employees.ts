@@ -90,6 +90,7 @@ export type EmployeeDetail = {
     expiry_date: string | null;
     verified: boolean;
     licence_type: { name: string } | null;
+    document: { id: string; storage_path: string } | null;
   }[];
   availability: {
     id: string;
@@ -128,7 +129,9 @@ export async function getEmployeeDetail(
       .order("created_at", { ascending: false }),
     supabase
       .from("licences")
-      .select("id, number, expiry_date, verified, licence_type:licence_types(name)")
+      .select(
+        "id, number, expiry_date, verified, licence_type:licence_types(name), document:documents(id, storage_path)",
+      )
       .eq("employee_id", id),
     supabase
       .from("availability")

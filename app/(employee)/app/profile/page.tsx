@@ -5,7 +5,9 @@ import {
   getMyEmployee,
   listMyAvailability,
   listMyDocuments,
+  listMyLicences,
 } from "@/lib/queries/employee";
+import { listLicenceTypes } from "@/lib/queries/employees";
 import { AvatarUpload } from "@/components/profile/avatar-upload";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,6 +17,7 @@ import {
 } from "@/components/employee/profile-form";
 import { AvailabilityManager } from "@/components/employee/availability-manager";
 import { DocumentManager } from "@/components/employee/document-manager";
+import { LicenceUploader } from "@/components/employee/licence-uploader";
 import { PushToggle } from "@/components/notifications/push-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { KyronLogo } from "@/components/brand/kyron-logo";
@@ -50,12 +53,14 @@ export default async function ProfilePage() {
   if (!user) return null;
 
   const employee = user.employeeId ? await getMyEmployee(user.employeeId) : null;
-  const [availability, documents] = user.employeeId
+  const [availability, documents, licences, licenceTypes] = user.employeeId
     ? await Promise.all([
         listMyAvailability(user.employeeId),
         listMyDocuments(user.employeeId),
+        listMyLicences(user.employeeId),
+        listLicenceTypes(),
       ])
-    : [[], []];
+    : [[], [], [], []];
 
   return (
     <div className="space-y-4 py-3">
@@ -125,7 +130,15 @@ export default async function ProfilePage() {
             <AvailabilityManager blocks={availability} />
           </Section>
 
-          <Section title="Documents & licences">
+          <Section title="Licences">
+            <LicenceUploader
+              employeeId={user.employeeId}
+              licences={licences}
+              licenceTypes={licenceTypes}
+            />
+          </Section>
+
+          <Section title="Documents">
             <DocumentManager employeeId={user.employeeId} documents={documents} />
           </Section>
         </>

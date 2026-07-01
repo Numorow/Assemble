@@ -8,6 +8,7 @@ export function DayCell({
   id,
   isWeekend,
   isHoliday,
+  isToday,
   canManage,
   onAdd,
   children,
@@ -15,6 +16,7 @@ export function DayCell({
   id: string;
   isWeekend?: boolean;
   isHoliday?: boolean;
+  isToday?: boolean;
   canManage?: boolean;
   onAdd?: () => void;
   children?: React.ReactNode;
@@ -27,6 +29,7 @@ export function DayCell({
         "group/cell relative min-h-[3.5rem] min-w-0 border-b border-r p-1",
         isWeekend && "bg-muted/30",
         isHoliday && "bg-warning/5",
+        isToday && "bg-accent/40",
         isOver && "bg-info/10 ring-1 ring-inset ring-info",
       )}
     >

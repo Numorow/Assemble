@@ -55,6 +55,34 @@ export const SCHEDULE_MANAGER_ROLES = ["super_admin", "admin", "scheduler"] as c
 /** App-layer gate for editing/unlocking a locked shift (is_admin() equivalent). */
 export const UNLOCK_ROLES = ["super_admin", "admin"] as const;
 
+/** Visual status for a shift chip/row: unassigned wins regardless of publish
+ *  state; cancelled shifts never glow. */
+export type ShiftGlow = "published" | "unpublished" | "unassigned" | null;
+
+export function getShiftGlow(shift: {
+  assigned_employee_id: string | null;
+  published_at: string | null;
+  confirm_status: ShiftConfirmStatus;
+}): ShiftGlow {
+  if (shift.confirm_status === "cancelled") return null;
+  if (!shift.assigned_employee_id) return "unassigned";
+  return shift.published_at ? "published" : "unpublished";
+}
+
+/** Card/chip treatment (soft glow) — month grid. */
+export const SHIFT_GLOW_CLASSES: Record<Exclude<ShiftGlow, null>, string> = {
+  published: "glow-success border-success/30",
+  unpublished: "glow-warning border-warning/40 bg-warning/5",
+  unassigned: "border-muted-foreground/20",
+};
+
+/** Dense table-row treatment (left-border accent, no glow) — day view. */
+export const SHIFT_GLOW_ROW_CLASSES: Record<Exclude<ShiftGlow, null>, string> = {
+  published: "border-l-2 border-l-success",
+  unpublished: "border-l-2 border-l-warning bg-warning/5",
+  unassigned: "border-l-2 border-l-muted-foreground/30",
+};
+
 /** Fatigue heuristics (hours). */
 export const MAX_DAILY_HOURS = 12;
 export const MAX_WEEKLY_HOURS = 60;

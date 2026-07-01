@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/auth";
 import { awstLocalInputToIso } from "@/lib/time/awst";
@@ -204,6 +205,82 @@ export async function deleteAvailability(id: string): Promise<Result> {
   const supabase = await createClient();
   const { error } = await supabase
     .from("availability")
+    .delete()
+    .eq("id", id)
+    .eq("employee_id", user.employeeId);
+  if (error) return { error: error.message };
+  revalidatePath("/app/profile");
+  return { ok: true };
+}
+
+const addLicenceSchema = z.object({
+  licenceTypeId: z.string().uuid(),
+  number: z.string().trim().max(60).optional(),
+  issuedDate: z.string().optional(),
+  expiryDate: z.string().optional(),
+  storagePath: z.string().min(1),
+  originalFilename: z.string().min(1),
+  mimeType: z.string().optional(),
+  sizeBytes: z.number().optional(),
+});
+
+/** Employee self-reports a licence: the file is already uploaded client-side
+ *  to the `documents` bucket (same flow as DocumentManager). Creates the
+ *  `documents` row then the `licences` row pointing at it. Always
+ *  verified: false — RLS also enforces this server-side as defense-in-depth. */
+export async function addMyLicence(
+  input: z.infer<typeof addLicenceSchema>,
+): Promise<Result<{ id?: string }>> {
+  const user = await getSessionUser();
+  if (!user) return { error: "Not signed in" };
+  if (!user.employeeId) return { error: "No crew profile linked yet" };
+
+  const parsed = addLicenceSchema.safeParse(input);
+  if (!parsed.success) return { error: "Invalid licence details" };
+  const v = parsed.data;
+
+  const supabase = await createClient();
+  const { data: doc, error: docErr } = await supabase
+    .from("documents")
+    .insert({
+      owner_employee_id: user.employeeId,
+      uploaded_by: user.id,
+      kind: "Licence",
+      storage_path: v.storagePath,
+      original_filename: v.originalFilename,
+      mime_type: v.mimeType ?? null,
+      size_bytes: v.sizeBytes ?? null,
+    })
+    .select("id")
+    .single();
+  if (docErr || !doc) return { error: docErr?.message ?? "Couldn't save document" };
+
+  const { data: lic, error: licErr } = await supabase
+    .from("licences")
+    .insert({
+      employee_id: user.employeeId,
+      licence_type_id: v.licenceTypeId,
+      document_id: doc.id,
+      number: v.number?.trim() || null,
+      issued_date: v.issuedDate || null,
+      expiry_date: v.expiryDate || null,
+      verified: false,
+    })
+    .select("id")
+    .single();
+  if (licErr) return { error: licErr.message };
+
+  revalidatePath("/app/profile");
+  return { ok: true, id: lic?.id };
+}
+
+export async function deleteMyLicence(id: string): Promise<Result> {
+  const user = await getSessionUser();
+  if (!user) return { error: "Not signed in" };
+  if (!user.employeeId) return { error: "No crew profile linked yet" };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("licences")
     .delete()
     .eq("id", id)
     .eq("employee_id", user.employeeId);

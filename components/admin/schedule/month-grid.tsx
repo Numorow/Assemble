@@ -99,14 +99,17 @@ export function MonthGrid({
   const days = useMemo(() => {
     const [y, m] = monthKey.split("-").map(Number);
     const count = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const todayKey = awstDayKey(new Date().toISOString());
     return Array.from({ length: count }, (_, i) => {
       const day = i + 1;
       const dow = new Date(Date.UTC(y, m - 1, day)).getUTCDay();
+      const key = `${monthKey}-${String(day).padStart(2, "0")}`;
       return {
-        key: `${monthKey}-${String(day).padStart(2, "0")}`,
+        key,
         day,
         dow,
         weekend: dow === 0 || dow === 6,
+        isToday: key === todayKey,
       };
     });
   }, [monthKey]);
@@ -264,6 +267,7 @@ export function MonthGrid({
                 "border-b p-1 text-center",
                 d.weekend && "bg-muted/30",
                 holidaySet.has(d.key) && "bg-warning/5",
+                d.isToday && "bg-accent/40",
               )}
             >
               <div className="text-muted-foreground">{DOW[d.dow]}</div>
@@ -291,6 +295,7 @@ export function MonthGrid({
                     id={encodeCell(row.empId, d.key)}
                     isWeekend={d.weekend}
                     isHoliday={holidaySet.has(d.key)}
+                    isToday={d.isToday}
                     canManage={canManage}
                     onAdd={() =>
                       onAdd({
