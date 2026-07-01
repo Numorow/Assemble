@@ -19,6 +19,7 @@ const ENTITY_LABELS: Record<string, string> = {
   employees: "Employee",
   role_assignments: "Role",
   timesheets: "Timesheet",
+  auth: "Auth",
 };
 
 const ACTION_STYLES: Record<string, string> = {

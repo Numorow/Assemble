@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSessionUser, displayName, initials } from "@/lib/auth";
-import { isAdminRole, ROLE_LABELS } from "@/lib/constants/roles";
+import { isAdminRole, requiresMfa, ROLE_LABELS } from "@/lib/constants/roles";
 import {
   listMyNotifications,
   countUnreadNotifications,
@@ -10,6 +10,7 @@ import { AdminMobileNav } from "@/components/admin/mobile-nav";
 import { AdminHeaderNav, AdminDashboardLink } from "@/components/admin/header-nav";
 import { UserMenu } from "@/components/admin/user-menu";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { InstallPrompt } from "@/components/pwa/install-prompt";
 import { Logo } from "@/components/brand/logo";
 import { KyronLogo } from "@/components/brand/kyron-logo";
 
@@ -21,6 +22,10 @@ export default async function AdminLayout({
   const user = await getSessionUser();
   if (!user) redirect("/login");
   if (!isAdminRole(user.role)) redirect("/app");
+  if (requiresMfa(user.role)) {
+    if (!user.mfaEnrolled) redirect("/admin/mfa-enroll");
+    if (user.aal !== "aal2") redirect("/admin/mfa-challenge");
+  }
 
   const [notifications, unread] = await Promise.all([
     listMyNotifications(),
@@ -32,11 +37,10 @@ export default async function AdminLayout({
       <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-sidebar-border bg-sidebar px-4 text-sidebar-foreground md:gap-4 md:px-6">
         <AdminMobileNav />
 
-        {/* Brand cluster: logo + Kyron wordmark + Dashboard, desktop only */}
+        {/* Brand cluster: logo + Dashboard, desktop only */}
         <div className="hidden items-center gap-3 md:flex">
-          <Link href="/admin" className="flex items-center gap-2.5">
-            <Logo size="md" tone="onDark" />
-            <KyronLogo tone="onDark" className="h-[29px] opacity-90" />
+          <Link href="/admin" className="flex items-center">
+            <Logo size="md" className="h-[38px]" />
           </Link>
           <div className="h-6 w-px bg-sidebar-border" />
           <AdminDashboardLink />
@@ -52,6 +56,7 @@ export default async function AdminLayout({
           initialItems={notifications}
           initialUnread={unread}
         />
+        <KyronLogo tone="onDark" className="h-[29px] opacity-90" />
         <UserMenu
           name={displayName(user)}
           email={user.email}
@@ -60,7 +65,10 @@ export default async function AdminLayout({
           avatarUrl={user.avatarUrl}
         />
       </header>
-      <main className="p-4 md:p-6">{children}</main>
+      <main className="p-4 md:p-6">
+        <InstallPrompt variant="admin" />
+        {children}
+      </main>
     </div>
   );
 }

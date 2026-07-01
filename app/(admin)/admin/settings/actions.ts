@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/auth";
 
@@ -14,36 +15,49 @@ async function requireRoleManager() {
   return u.roles.some((r) => r === "super_admin" || r === "admin") ? u : null;
 }
 
+const createRoleSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  description: z.string().trim().max(500).optional(),
+});
+
 export async function createRole(input: {
   name: string;
   description?: string;
 }): Promise<ActionResult> {
   if (!(await requireRoleManager())) return { error: "Not authorised" };
-  const name = input.name.trim();
-  if (!name) return { error: "Name is required" };
+  const parsed = createRoleSchema.safeParse(input);
+  if (!parsed.success) return { error: "Name is required" };
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("classifications")
-    .insert({ name, description: input.description?.trim() || null, active: true });
+  const { error } = await supabase.from("classifications").insert({
+    name: parsed.data.name,
+    description: parsed.data.description || null,
+    active: true,
+  });
   if (error) return { error: error.message };
   revalidatePath("/admin/settings");
   return { ok: true };
 }
+
+const updateRoleSchema = z.object({
+  name: z.string().trim().min(1).max(100).optional(),
+  description: z.string().trim().max(500).nullable().optional(),
+});
 
 export async function updateRole(
   id: string,
   input: { name?: string; description?: string | null },
 ): Promise<ActionResult> {
   if (!(await requireRoleManager())) return { error: "Not authorised" };
+  if (!z.string().uuid().safeParse(id).success) return { error: "Invalid role" };
+  const parsed = updateRoleSchema.safeParse(input);
+  if (!parsed.success) return { error: "Name is required" };
+
   const patch: { name?: string; description?: string | null } = {};
-  if (input.name !== undefined) {
-    const n = input.name.trim();
-    if (!n) return { error: "Name is required" };
-    patch.name = n;
-  }
-  if (input.description !== undefined)
-    patch.description = input.description?.trim() || null;
+  if (parsed.data.name !== undefined) patch.name = parsed.data.name;
+  if (parsed.data.description !== undefined)
+    patch.description = parsed.data.description || null;
   if (!Object.keys(patch).length) return { ok: true };
+
   const supabase = await createClient();
   const { error } = await supabase
     .from("classifications")

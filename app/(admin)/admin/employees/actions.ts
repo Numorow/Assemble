@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/auth";
-import { isAdminRole } from "@/lib/constants/roles";
+import { isAdminRole, ASSIGNABLE_ROLES, type AssignableRole } from "@/lib/constants/roles";
 import type { EmployeeStatus, EmploymentType } from "@/lib/constants/employees";
 
 type ActionResult<T = unknown> = {
@@ -25,6 +26,17 @@ function siteUrlFromHeaders(): string {
   return `${proto}://${host}`;
 }
 
+const inviteEmployeeSchema = z.object({
+  email: z.string().trim().email(),
+  fullName: z.string().trim().min(1).max(200),
+  mobile: z.string().trim().max(30).optional().or(z.literal("")),
+  employmentType: z
+    .enum(["full_time", "part_time", "casual", "contractor"])
+    .optional()
+    .or(z.literal("")),
+  classificationId: z.string().uuid().optional().or(z.literal("")),
+});
+
 export async function inviteEmployee(input: {
   email: string;
   fullName: string;
@@ -34,6 +46,9 @@ export async function inviteEmployee(input: {
 }): Promise<ActionResult<{ onboardingLink?: string }>> {
   const admin = await requireAdmin();
   if (!admin) return { error: "Not authorised" };
+
+  const parsed = inviteEmployeeSchema.safeParse(input);
+  if (!parsed.success) return { error: "Invalid employee details" };
 
   const supabase = await createClient();
   const {
@@ -52,11 +67,11 @@ export async function inviteEmployee(input: {
           Authorization: `Bearer ${session.access_token}`,
         },
         body: JSON.stringify({
-          email: input.email,
-          fullName: input.fullName,
-          mobile: input.mobile || null,
-          employmentType: input.employmentType || null,
-          classificationId: input.classificationId || null,
+          email: parsed.data.email,
+          fullName: parsed.data.fullName,
+          mobile: parsed.data.mobile || null,
+          employmentType: parsed.data.employmentType || null,
+          classificationId: parsed.data.classificationId || null,
           siteUrl: siteUrlFromHeaders(),
         }),
       },
@@ -100,6 +115,10 @@ export async function deleteEmployee(
 ): Promise<ActionResult> {
   const admin = await requireAdmin();
   if (!admin) return { error: "Not authorised" };
+
+  if (!z.string().uuid().safeParse(employeeId).success) {
+    return { error: "Invalid employee" };
+  }
 
   const supabase = await createClient();
   const [shiftsRes, timesheetsRes, clockRes] = await Promise.all([
@@ -155,6 +174,57 @@ export async function deleteEmployee(
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Delete failed" };
   }
+}
+
+const upgradeRoleSchema = z.object({
+  employeeId: z.string().uuid(),
+  targetProfileId: z.string().uuid(),
+  newRole: z.enum(["admin", "scheduler", "employee"]),
+});
+
+/**
+ * Promotes/demotes a user between Employee, Scheduler and Admin tiers.
+ * Super Admin is never assignable here — that stays a manual DB operation.
+ * Self-role-change is blocked for everyone, including Super Admin, both here
+ * and at the DB layer (see role_assignments_super_admin_lockdown migration).
+ */
+export async function upgradeUserRole(
+  input: z.infer<typeof upgradeRoleSchema>,
+): Promise<ActionResult> {
+  const actor = await getSessionUser();
+  if (!actor || actor.role !== "super_admin") return { error: "Not authorised" };
+
+  const parsed = upgradeRoleSchema.safeParse(input);
+  if (!parsed.success) return { error: "Invalid request" };
+  const { employeeId, targetProfileId, newRole } = parsed.data;
+
+  if (targetProfileId === actor.id) {
+    return { error: "You can't change your own role." };
+  }
+  if (!ASSIGNABLE_ROLES.includes(newRole as AssignableRole)) {
+    return { error: "Invalid target role" };
+  }
+
+  const supabase = await createClient();
+
+  const { error: delErr } = await supabase
+    .from("role_assignments")
+    .delete()
+    .eq("user_id", targetProfileId)
+    .in("role", ["admin", "scheduler"]);
+  if (delErr) return { error: delErr.message };
+
+  if (newRole !== "employee") {
+    const { error: insErr } = await supabase.from("role_assignments").insert({
+      user_id: targetProfileId,
+      role: newRole,
+      granted_by: actor.id,
+    });
+    if (insErr) return { error: insErr.message };
+  }
+
+  revalidatePath(`/admin/employees/${employeeId}`);
+  return { ok: true };
 }
 
 export async function setOnboardingComplete(

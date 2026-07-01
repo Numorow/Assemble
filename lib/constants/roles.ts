@@ -49,3 +49,14 @@ export function homePathForRole(role: UserRole | null): string {
   if (!role) return "/login";
   return role === "employee" ? "/app" : "/admin";
 }
+
+/** Roles assignable via the in-app role-upgrade UI. Super Admin is
+ *  deliberately excluded — that assignment stays a manual DB operation. */
+export type AssignableRole = "admin" | "scheduler" | "employee";
+export const ASSIGNABLE_ROLES: AssignableRole[] = ["admin", "scheduler", "employee"];
+
+/** Roles required to enrol in mandatory TOTP MFA before reaching /admin. */
+export const MFA_REQUIRED_ROLES: UserRole[] = ["super_admin", "admin", "payroll"];
+export function requiresMfa(role: UserRole | null): boolean {
+  return !!role && MFA_REQUIRED_ROLES.includes(role);
+}

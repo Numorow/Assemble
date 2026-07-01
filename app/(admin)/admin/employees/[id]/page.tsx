@@ -23,6 +23,7 @@ import { OnboardingChecklist } from "@/components/admin/employees/onboarding-che
 import { EditEmployeeForm } from "@/components/admin/employees/edit-employee-form";
 import { DeleteEmployeeButton } from "@/components/admin/employees/delete-employee-button";
 import { LicenceManager } from "@/components/admin/employees/licence-manager";
+import { RoleUpgradeControl } from "@/components/admin/employees/role-upgrade-control";
 
 export const metadata = { title: "Employee" };
 
@@ -50,6 +51,12 @@ export default async function EmployeeDetailPage({
 
   const canDelete = (user?.roles ?? []).some(
     (r) => r === "super_admin" || r === "admin",
+  );
+  const canManageRoles = user?.role === "super_admin";
+  const isSelf = user?.id === employee.profile_id;
+  const isSuperAdminTarget = employee.roles.includes("super_admin");
+  const otherRoles = employee.roles.filter(
+    (r) => r !== "admin" && r !== "scheduler" && r !== "super_admin",
   );
 
   const p = employee.profile;
@@ -92,11 +99,34 @@ export default async function EmployeeDetailPage({
                     {employee.classification.name}
                   </Badge>
                 )}
-                {employee.roles.map((r) => (
+                {otherRoles.map((r) => (
                   <Badge key={r} variant="outline">
                     {ROLE_LABELS[r]}
                   </Badge>
                 ))}
+                {isSuperAdminTarget ? (
+                  <Badge variant="outline">{ROLE_LABELS.super_admin}</Badge>
+                ) : canManageRoles ? (
+                  <RoleUpgradeControl
+                    employeeId={employee.id}
+                    targetProfileId={employee.profile_id}
+                    currentRoles={employee.roles}
+                    isSelf={isSelf}
+                  />
+                ) : (
+                  (employee.roles.includes("admin") ||
+                    employee.roles.includes("scheduler")) && (
+                    <Badge variant="outline">
+                      {
+                        ROLE_LABELS[
+                          employee.roles.includes("admin")
+                            ? "admin"
+                            : "scheduler"
+                        ]
+                      }
+                    </Badge>
+                  )
+                )}
               </div>
             </div>
           </div>

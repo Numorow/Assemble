@@ -13,6 +13,10 @@ export type SessionUser = {
   role: UserRole | null;
   /** employees.id for this profile, if they are an employee record. */
   employeeId: string | null;
+  /** Authenticator Assurance Level of the current session ("aal1" or "aal2"). */
+  aal: string | null;
+  /** Whether this user has a verified TOTP factor enrolled. */
+  mfaEnrolled: boolean;
 };
 
 /**
@@ -27,7 +31,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const [profileRes, rolesRes, employeeRes] = await Promise.all([
+  const [profileRes, rolesRes, employeeRes, aalRes, factorsRes] = await Promise.all([
     supabase
       .from("profiles")
       .select("email, full_name, preferred_name, mobile, avatar_url")
@@ -35,9 +39,14 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       .maybeSingle(),
     supabase.from("role_assignments").select("role").eq("user_id", user.id),
     supabase.from("employees").select("id").eq("profile_id", user.id).maybeSingle(),
+    supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+    supabase.auth.mfa.listFactors(),
   ]);
 
   const roles = (rolesRes.data ?? []).map((r) => r.role) as UserRole[];
+  const mfaEnrolled = (factorsRes.data?.totp ?? []).some(
+    (f) => f.status === "verified",
+  );
 
   return {
     id: user.id,
@@ -49,6 +58,8 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     roles,
     role: primaryRole(roles),
     employeeId: employeeRes.data?.id ?? null,
+    aal: aalRes.data?.currentLevel ?? null,
+    mfaEnrolled,
   };
 }
 

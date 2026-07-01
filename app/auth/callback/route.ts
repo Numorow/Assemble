@@ -15,15 +15,34 @@ export async function GET(request: Request) {
 
   const supabase = await createClient();
 
+  async function logLoginSuccess() {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user) {
+      await supabase.from("audit_logs").insert({
+        entity_type: "auth",
+        action: "LOGIN_SUCCESS",
+        actor_id: user.id,
+      });
+    }
+  }
+
   if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(`${origin}${next}`);
+    if (!error) {
+      await logLoginSuccess();
+      return NextResponse.redirect(`${origin}${next}`);
+    }
   } else if (tokenHash && type) {
     const { error } = await supabase.auth.verifyOtp({
       type,
       token_hash: tokenHash,
     });
-    if (!error) return NextResponse.redirect(`${origin}${next}`);
+    if (!error) {
+      await logLoginSuccess();
+      return NextResponse.redirect(`${origin}${next}`);
+    }
   }
 
   return NextResponse.redirect(`${origin}/login?error=auth`);

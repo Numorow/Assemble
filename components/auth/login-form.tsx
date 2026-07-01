@@ -24,7 +24,7 @@ export function LoginForm() {
   async function signIn(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
     });
@@ -32,6 +32,13 @@ export function LoginForm() {
     if (error) {
       toast.error(error.message);
       return;
+    }
+    if (data.user) {
+      void supabase.from("audit_logs").insert({
+        entity_type: "auth",
+        action: "LOGIN_SUCCESS",
+        actor_id: data.user.id,
+      });
     }
     router.replace(redirectTo);
     router.refresh();

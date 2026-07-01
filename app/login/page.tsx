@@ -13,10 +13,7 @@ export default function LoginPage() {
     <main className="flex min-h-screen flex-col items-center justify-center bg-muted/40 px-4 py-10">
       <div className="mb-8 flex flex-col items-center text-center">
         <Logo size="lg" />
-        <h1 className="mt-4 font-display text-3xl font-bold tracking-wide text-primary">
-          assemble
-        </h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="mt-4 text-sm text-muted-foreground">
           Crew. Rosters. Timesheets. Payroll-ready.
         </p>
       </div>
