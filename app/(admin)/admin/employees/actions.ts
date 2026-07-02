@@ -76,8 +76,18 @@ export async function inviteEmployee(input: {
         }),
       },
     );
-    const out = (await res.json()) as { error?: string; onboardingLink?: string };
-    if (!res.ok) return { error: out.error ?? "Invite failed" };
+    const out = (await res.json().catch(() => ({}))) as {
+      error?: string;
+      onboardingLink?: string;
+    };
+    if (!res.ok)
+      return {
+        error:
+          out.error ??
+          (res.status === 404
+            ? "Invites aren't enabled yet — deploy the invite-employee function."
+            : "Invite failed"),
+      };
     revalidatePath("/admin/employees");
     return { ok: true, onboardingLink: out.onboardingLink };
   } catch (e) {

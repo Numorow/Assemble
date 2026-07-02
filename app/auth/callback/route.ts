@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import type { EmailOtpType } from "@supabase/supabase-js";
+import type { AuthError, EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -20,30 +20,56 @@ export async function GET(request: Request) {
       data: { user },
     } = await supabase.auth.getUser();
     if (user) {
-      await supabase.from("audit_logs").insert({
+      const { error } = await supabase.from("audit_logs").insert({
         entity_type: "auth",
         action: "LOGIN_SUCCESS",
         actor_id: user.id,
       });
+      if (error) {
+        console.warn("Failed to record LOGIN_SUCCESS audit event:", error.message);
+      }
     }
+  }
+
+  function successRedirect() {
+    // The reset-password page shows its own "password updated" confirmation
+    // once the user actually sets a new password — a "signed in" flash here
+    // would be premature and confusing.
+    if (next.startsWith("/reset-password")) {
+      return NextResponse.redirect(`${origin}${next}`);
+    }
+    const sep = next.includes("?") ? "&" : "?";
+    return NextResponse.redirect(`${origin}${next}${sep}flash=signed_in`);
+  }
+
+  function failureRedirect(error: AuthError) {
+    const code =
+      error.code === "otp_expired" || /expired|invalid|not found/i.test(error.message)
+        ? "otp_expired"
+        : "auth_failed";
+    return NextResponse.redirect(`${origin}/login?error=${code}`);
   }
 
   if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
       await logLoginSuccess();
-      return NextResponse.redirect(`${origin}${next}`);
+      return successRedirect();
     }
-  } else if (tokenHash && type) {
+    return failureRedirect(error);
+  }
+
+  if (tokenHash && type) {
     const { error } = await supabase.auth.verifyOtp({
       type,
       token_hash: tokenHash,
     });
     if (!error) {
       await logLoginSuccess();
-      return NextResponse.redirect(`${origin}${next}`);
+      return successRedirect();
     }
+    return failureRedirect(error);
   }
 
-  return NextResponse.redirect(`${origin}/login?error=auth`);
+  return NextResponse.redirect(`${origin}/login?error=auth_failed`);
 }

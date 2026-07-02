@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import type { EmailOtpType } from "@supabase/supabase-js";
+import type { AuthError, EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -13,14 +13,39 @@ export async function GET(request: Request) {
   const type = (searchParams.get("type") ?? "invite") as EmailOtpType;
   const next = searchParams.get("next") || "/welcome";
 
+  function failureRedirect(error: AuthError) {
+    const code =
+      error.code === "otp_expired" || /expired|invalid|not found/i.test(error.message)
+        ? "otp_expired"
+        : "invite_failed";
+    return NextResponse.redirect(`${origin}/login?error=${code}`);
+  }
+
   if (tokenHash) {
     const supabase = await createClient();
     const { error } = await supabase.auth.verifyOtp({
       type,
       token_hash: tokenHash,
     });
-    if (!error) return NextResponse.redirect(`${origin}${next}`);
+    if (!error) {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (user) {
+        const { error: logError } = await supabase.from("audit_logs").insert({
+          entity_type: "auth",
+          action: "INVITE_ACCEPTED",
+          actor_id: user.id,
+        });
+        if (logError) {
+          console.warn("Failed to record INVITE_ACCEPTED audit event:", logError.message);
+        }
+      }
+      const sep = next.includes("?") ? "&" : "?";
+      return NextResponse.redirect(`${origin}${next}${sep}flash=invited`);
+    }
+    return failureRedirect(error);
   }
 
-  return NextResponse.redirect(`${origin}/login?error=invite`);
+  return NextResponse.redirect(`${origin}/login?error=invite_failed`);
 }
