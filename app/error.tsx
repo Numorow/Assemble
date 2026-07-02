@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import * as Sentry from "@sentry/nextjs";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/brand/logo";
 
@@ -12,8 +13,8 @@ export default function Error({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Surface to the browser console; wire to a reporter (e.g. Sentry) later.
     console.error(error);
+    Sentry.captureException(error);
   }, [error]);
 
   return (

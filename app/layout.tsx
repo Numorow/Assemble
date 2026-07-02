@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { cn } from "@/lib/utils";
 import { Providers } from "./providers";
 import { PWARegister } from "@/components/pwa/pwa-register";
@@ -13,6 +15,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://assemble-rho.vercel.app"),
   title: { default: "Assemble — by Kyron", template: "%s · Assemble" },
   description:
     "Crew. Rosters. Timesheets. Payroll-ready. Kyron's internal workforce platform.",
@@ -43,6 +46,8 @@ export default function RootLayout({
       <body className={cn(inter.variable, "font-sans antialiased")}>
         <Providers>{children}</Providers>
         <PWARegister />
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );
