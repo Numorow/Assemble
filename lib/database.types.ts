@@ -14,6 +14,21 @@ export type Database = {
   }
   public: {
     Tables: {
+      app_settings: {
+        Row: {
+          key: string
+          value: string
+        }
+        Insert: {
+          key: string
+          value: string
+        }
+        Update: {
+          key?: string
+          value?: string
+        }
+        Relationships: []
+      }
       audit_logs: {
         Row: {
           action: string | null
@@ -353,26 +368,50 @@ export type Database = {
       classifications: {
         Row: {
           active: boolean
+          charge_rate_ordinary: number | null
+          charge_rate_public_holiday: number | null
+          charge_rate_saturday: number | null
+          charge_rate_sunday: number | null
           created_at: string
           description: string | null
           id: string
           name: string
+          pay_rate_ordinary: number | null
+          pay_rate_public_holiday: number | null
+          pay_rate_saturday: number | null
+          pay_rate_sunday: number | null
           updated_at: string
         }
         Insert: {
           active?: boolean
+          charge_rate_ordinary?: number | null
+          charge_rate_public_holiday?: number | null
+          charge_rate_saturday?: number | null
+          charge_rate_sunday?: number | null
           created_at?: string
           description?: string | null
           id?: string
           name: string
+          pay_rate_ordinary?: number | null
+          pay_rate_public_holiday?: number | null
+          pay_rate_saturday?: number | null
+          pay_rate_sunday?: number | null
           updated_at?: string
         }
         Update: {
           active?: boolean
+          charge_rate_ordinary?: number | null
+          charge_rate_public_holiday?: number | null
+          charge_rate_saturday?: number | null
+          charge_rate_sunday?: number | null
           created_at?: string
           description?: string | null
           id?: string
           name?: string
+          pay_rate_ordinary?: number | null
+          pay_rate_public_holiday?: number | null
+          pay_rate_saturday?: number | null
+          pay_rate_sunday?: number | null
           updated_at?: string
         }
         Relationships: []
@@ -1359,20 +1398,94 @@ export type Database = {
     Functions: {
       clock_action: {
         Args: {
-          p_shift_id: string
           p_action: string
+          p_device?: Json
           p_lat?: number
           p_lng?: number
           p_note?: string
-          p_device?: Json
+          p_shift_id: string
         }
-        Returns: Database["public"]["Tables"]["clock_entries"]["Row"]
+        Returns: {
+          break_ended_at: string | null
+          break_minutes: number
+          break_started_at: string | null
+          clock_in_at: string | null
+          clock_in_lat: number | null
+          clock_in_lng: number | null
+          clock_out_at: string | null
+          clock_out_lat: number | null
+          clock_out_lng: number | null
+          created_at: string
+          device_info: Json | null
+          edit_reason: string | null
+          edited_by: string | null
+          employee_id: string | null
+          event_id: string | null
+          id: string
+          note: string | null
+          shift_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "clock_entries"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       confirm_timesheet: {
         Args: { p_timesheet_id: string }
-        Returns: Database["public"]["Tables"]["timesheets"]["Row"]
+        Returns: {
+          approved_at: string | null
+          approved_by: string | null
+          break_minutes: number
+          clock_entry_id: string | null
+          created_at: string
+          edit_reason: string | null
+          employee_id: string | null
+          event_id: string | null
+          exported_at: string | null
+          id: string
+          ordinary_minutes: number
+          overtime_minutes: number
+          pay_period_id: string | null
+          public_holiday_minutes: number
+          saturday_minutes: number
+          shift_id: string
+          site_lead_confirmed_at: string | null
+          site_lead_confirmed_by: string | null
+          status: Database["public"]["Enums"]["timesheet_status"]
+          sunday_minutes: number
+          toil_minutes: number
+          updated_at: string
+          worked_minutes: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "timesheets"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       current_employee_id: { Args: never; Returns: string }
+      get_or_create_pay_period: {
+        Args: { p_day: string }
+        Returns: {
+          created_at: string
+          end_date: string
+          id: string
+          label: string | null
+          start_date: string
+          status: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "pay_periods"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       has_role: {
         Args: { roles: Database["public"]["Enums"]["user_role"][] }
         Returns: boolean
@@ -1381,9 +1494,34 @@ export type Database = {
       is_event_member: { Args: { event_id: string }; Returns: boolean }
       is_room_member: { Args: { room_id: string }; Returns: boolean }
       is_site_lead_of: { Args: { event_id: string }; Returns: boolean }
+      is_super_admin: { Args: never; Returns: boolean }
       respond_to_shift: {
-        Args: { p_shift_id: string; p_accept: boolean }
-        Returns: Database["public"]["Tables"]["shifts"]["Row"]
+        Args: { p_accept: boolean; p_shift_id: string }
+        Returns: {
+          assigned_employee_id: string | null
+          break_minutes: number
+          classification_id: string | null
+          clock_status: Database["public"]["Enums"]["clock_status"]
+          confirm_status: Database["public"]["Enums"]["shift_confirm_status"]
+          created_at: string
+          created_by: string | null
+          end_at: string
+          event_id: string
+          id: string
+          location: string | null
+          locked: boolean
+          notes: string | null
+          published_at: string | null
+          report_to: string | null
+          start_at: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "shifts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
     }
     Enums: {

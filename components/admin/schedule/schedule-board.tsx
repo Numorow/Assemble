@@ -38,6 +38,7 @@ import type {
   PublicHoliday,
   AvailabilityRow,
 } from "@/lib/queries/schedule";
+import type { RoleRates } from "@/lib/payroll/rates";
 import { MonthGrid } from "./month-grid";
 import { DayView } from "./day-view";
 import { UnfilledView } from "./unfilled-view";
@@ -60,6 +61,7 @@ export function ScheduleBoard({
   classifications,
   availability,
   holidays,
+  roleRates,
   canManage,
   canUnlock,
 }: {
@@ -72,6 +74,7 @@ export function ScheduleBoard({
   classifications: { id: string; name: string }[];
   availability: AvailabilityRow[];
   holidays: PublicHoliday[];
+  roleRates: Record<string, RoleRates>;
   canManage: boolean;
   canUnlock: boolean;
 }) {
@@ -318,6 +321,8 @@ export function ScheduleBoard({
         <YearView
           year={my}
           shifts={shifts}
+          holidays={holidays}
+          roleRates={roleRates}
           onOpenMonth={(mk) => go({ view: "month", month: mk })}
         />
       )}

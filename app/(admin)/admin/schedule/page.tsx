@@ -7,6 +7,7 @@ import {
   listPublicHolidaysInRange,
 } from "@/lib/queries/schedule";
 import { listClassifications } from "@/lib/queries/employees";
+import { listRoleRates } from "@/lib/queries/settings";
 import {
   SCHEDULE_MANAGER_ROLES,
   UNLOCK_ROLES,
@@ -50,7 +51,7 @@ export default async function SchedulePage({
   const startUtc = awstDateTimeToUtc(`${startKey}-01`, 0, 0);
   const endUtc = awstDateTimeToUtc(`${endKey}-01`, 0, 0);
 
-  const [shifts, employees, events, classifications, availability, holidays, user] =
+  const [shifts, employees, events, classifications, availability, holidays, user, roleRates] =
     await Promise.all([
       listShiftsInRange(startUtc, endUtc, { eventId }),
       listScheduleEmployees(),
@@ -59,6 +60,8 @@ export default async function SchedulePage({
       listAvailabilityInRange(startUtc, endUtc),
       listPublicHolidaysInRange(`${startKey}-01`, `${endKey}-01`),
       getSessionUser(),
+      // Only the year view shows revenue — skip the extra query otherwise.
+      isYear ? listRoleRates() : Promise.resolve({}),
     ]);
 
   const roles = user?.roles ?? [];
@@ -80,6 +83,7 @@ export default async function SchedulePage({
       classifications={classifications}
       availability={availability}
       holidays={holidays}
+      roleRates={roleRates}
       canManage={canManage}
       canUnlock={canUnlock}
     />

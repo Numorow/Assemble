@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { DollarSign, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,8 +29,10 @@ import {
   updateRole,
   setRoleActive,
   deleteRole,
+  updateRoleRates,
 } from "@/app/(admin)/admin/settings/actions";
 import type { RoleRow } from "@/lib/queries/settings";
+import { RatesDialog } from "@/components/admin/settings/rates-dialog";
 
 export function RolesManager({
   roles,
@@ -44,6 +46,7 @@ export function RolesManager({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [editing, setEditing] = useState<RoleRow | null>(null);
+  const [editingRates, setEditingRates] = useState<RoleRow | null>(null);
 
   function run(
     fn: () => Promise<{ ok?: boolean; error?: string }>,
@@ -149,6 +152,15 @@ export function RolesManager({
                           variant="ghost"
                           size="sm"
                           disabled={pending}
+                          onClick={() => setEditingRates(r)}
+                        >
+                          <DollarSign className="mr-1.5 h-3.5 w-3.5" />
+                          Rates
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={pending}
                           onClick={() => setEditing(r)}
                         >
                           <Pencil className="mr-1.5 h-3.5 w-3.5" />
@@ -210,6 +222,18 @@ export function RolesManager({
           if (!editing) return;
           run(() => updateRole(editing.id, patch), "Role updated", () =>
             setEditing(null),
+          );
+        }}
+      />
+
+      <RatesDialog
+        role={editingRates}
+        pending={pending}
+        onClose={() => setEditingRates(null)}
+        onSave={(patch) => {
+          if (!editingRates) return;
+          run(() => updateRoleRates(editingRates.id, patch), "Rates updated", () =>
+            setEditingRates(null),
           );
         }}
       />

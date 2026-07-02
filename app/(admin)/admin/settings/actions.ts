@@ -83,6 +83,44 @@ export async function setRoleActive(
   return { ok: true };
 }
 
+const RATE_FIELDS = [
+  "pay_rate_ordinary",
+  "pay_rate_saturday",
+  "pay_rate_sunday",
+  "pay_rate_public_holiday",
+  "charge_rate_ordinary",
+  "charge_rate_saturday",
+  "charge_rate_sunday",
+  "charge_rate_public_holiday",
+] as const;
+
+const rateValue = z.number().min(0).nullable().optional();
+const updateRoleRatesSchema = z.object(
+  Object.fromEntries(RATE_FIELDS.map((f) => [f, rateValue])) as Record<
+    (typeof RATE_FIELDS)[number],
+    typeof rateValue
+  >,
+);
+
+export async function updateRoleRates(
+  id: string,
+  input: Partial<Record<(typeof RATE_FIELDS)[number], number | null>>,
+): Promise<ActionResult> {
+  if (!(await requireRoleManager())) return { error: "Not authorised" };
+  if (!z.string().uuid().safeParse(id).success) return { error: "Invalid role" };
+  const parsed = updateRoleRatesSchema.safeParse(input);
+  if (!parsed.success) return { error: "Invalid rate value" };
+  if (!Object.keys(parsed.data).length) return { ok: true };
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("classifications").update(parsed.data).eq("id", id);
+  if (error) return { error: error.message };
+  revalidatePath("/admin/settings");
+  revalidatePath("/admin/schedule");
+  revalidatePath("/admin/insights");
+  return { ok: true };
+}
+
 export async function deleteRole(id: string): Promise<ActionResult> {
   if (!(await requireRoleManager())) return { error: "Not authorised" };
   const supabase = await createClient();

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LogOut, UserCircle } from "lucide-react";
+import { FileText, LogOut, Settings, UserCircle } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
@@ -53,6 +53,18 @@ export function UserMenu({
           <Link href="/admin/account" className="flex w-full items-center">
             <UserCircle className="mr-2 h-4 w-4" />
             Profile
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/admin/settings" className="flex w-full items-center">
+            <Settings className="mr-2 h-4 w-4" />
+            Settings
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link href="/admin/audit" className="flex w-full items-center">
+            <FileText className="mr-2 h-4 w-4" />
+            Audit
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />

@@ -6,8 +6,7 @@ import {
   Clock,
   Banknote,
   MessageSquare,
-  FileText,
-  Settings,
+  TrendingUp,
   type LucideIcon,
 } from "lucide-react";
 
@@ -20,7 +19,8 @@ export const NAV: NavItem[] = [
   { href: "/admin/schedule", label: "Schedule", icon: CalendarClock },
   { href: "/admin/timesheets", label: "Timesheets", icon: Clock },
   { href: "/admin/payroll", label: "Payroll", icon: Banknote },
+  { href: "/admin/insights", label: "Insights", icon: TrendingUp },
   { href: "/admin/chat", label: "Chat", icon: MessageSquare },
-  { href: "/admin/audit", label: "Audit", icon: FileText },
-  { href: "/admin/settings", label: "Settings", icon: Settings },
+  // Audit and Settings live in the profile dropdown (see UserMenu) — they're
+  // occasional admin tasks, not everyday destinations.
 ];

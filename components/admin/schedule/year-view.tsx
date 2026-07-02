@@ -1,9 +1,12 @@
 "use client";
 
 import { useMemo } from "react";
+import { TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { awstDayKey } from "@/lib/time/awst";
-import type { ScheduleShift } from "@/lib/queries/schedule";
+import type { ScheduleShift, PublicHoliday } from "@/lib/queries/schedule";
+import { shiftMoney, type RoleRates } from "@/lib/payroll/rates";
+import { formatMoney } from "@/lib/format/currency";
 
 const MON = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -28,10 +31,14 @@ function shade(n: number): string {
 export function YearView({
   year,
   shifts,
+  holidays,
+  roleRates,
   onOpenMonth,
 }: {
   year: number;
   shifts: ScheduleShift[];
+  holidays: PublicHoliday[];
+  roleRates: Record<string, RoleRates>;
   onOpenMonth: (monthKey: string) => void;
 }) {
   const counts = useMemo(() => {
@@ -44,10 +51,28 @@ export function YearView({
     return m;
   }, [shifts]);
 
+  const monthRevenue = useMemo(() => {
+    const holidaySet = new Set(holidays.map((h) => h.holiday_date));
+    const byMonth = new Map<string, { revenue: number; missingRate: boolean }>();
+    for (const s of shifts) {
+      if (s.confirm_status === "cancelled") continue;
+      const monthKey = awstDayKey(s.start_at).slice(0, 7);
+      const rates = s.classification_id ? (roleRates[s.classification_id] ?? null) : null;
+      const money = shiftMoney(s.start_at, s.end_at, s.break_minutes, rates, holidaySet);
+      const prior = byMonth.get(monthKey);
+      byMonth.set(monthKey, {
+        revenue: (prior?.revenue ?? 0) + (money.revenue ?? 0),
+        missingRate: (prior?.missingRate ?? false) || money.rateMissing,
+      });
+    }
+    return byMonth;
+  }, [shifts, holidays, roleRates]);
+
   return (
     <div>
       <p className="mb-3 text-sm text-muted-foreground">
-        Shaded by shifts per day · click a month to open and edit it.
+        Shaded by shifts per day, with projected revenue per month · click a month to
+        open and edit it.
       </p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {Array.from({ length: 12 }, (_, i) => {
@@ -63,6 +88,7 @@ export function YearView({
             total += n;
             cells.push({ day: d, n });
           }
+          const revenue = monthRevenue.get(monthKey);
           return (
             <button
               key={monthKey}
@@ -70,11 +96,29 @@ export function YearView({
               onClick={() => onOpenMonth(monthKey)}
               className="rounded-lg border bg-card p-3 text-left transition-colors hover:border-foreground/30"
             >
-              <div className="mb-2 flex items-baseline justify-between">
+              <div className="mb-1 flex items-baseline justify-between">
                 <span className="text-sm font-semibold">{MON[i]}</span>
                 <span className="text-xs text-muted-foreground">
                   {total} shift{total === 1 ? "" : "s"}
                 </span>
+              </div>
+              <div className="mb-2 flex items-center justify-between">
+                {revenue && revenue.revenue > 0 ? (
+                  <span className="text-sm font-semibold text-foreground">
+                    {formatMoney(revenue.revenue)}
+                  </span>
+                ) : (
+                  <span className="text-sm text-muted-foreground/60">—</span>
+                )}
+                {revenue?.missingRate && (
+                  <span
+                    className="inline-flex items-center gap-1 text-[10px] font-medium text-warning"
+                    title="One or more shifts this month have a role with no charge rate set — revenue shown is partial. Configure it in Settings."
+                  >
+                    <TriangleAlert className="h-3 w-3" />
+                    Rate not set
+                  </span>
+                )}
               </div>
               <div className="grid grid-cols-7 gap-0.5 text-center text-[9px] leading-none">
                 {DOW.map((d, di) => (
