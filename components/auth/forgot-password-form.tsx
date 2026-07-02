@@ -18,14 +18,24 @@ export function ForgotPasswordForm() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
-    await supabase.auth.resetPasswordForEmail(email.trim(), {
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(
         "/reset-password",
       )}`,
     });
     setLoading(false);
-    // Always show the same neutral outcome, whether or not the email has an
-    // account — a differing response would let someone enumerate accounts.
+    // Rate limits fire before any account lookup, so surfacing them doesn't
+    // enable enumeration — and pretending we sent an email that Supabase
+    // refused leaves users waiting on mail that never comes.
+    if (error && (error.status === 429 || error.code === "over_email_send_rate_limit")) {
+      toast.error(
+        "Too many reset attempts right now — please wait a while and try again.",
+      );
+      return;
+    }
+    // Any other outcome shows the same neutral message, whether or not the
+    // email has an account — a differing response would let someone
+    // enumerate accounts.
     setSent(true);
     toast.success("If that email has an Assemble account, we've sent a reset link.");
   }
