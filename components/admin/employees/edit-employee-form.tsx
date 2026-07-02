@@ -60,7 +60,7 @@ export function EditEmployeeForm({
         internalNotes: form.internalNotes,
       });
       if (res.error) toast.error(res.error);
-      else toast.success("Employee updated");
+      else toast.success("Person updated");
     });
   }
 

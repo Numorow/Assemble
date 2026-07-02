@@ -16,7 +16,7 @@ export const metadata = { title: "Audit log" };
 const ENTITY_LABELS: Record<string, string> = {
   shifts: "Shift",
   events: "Event",
-  employees: "Employee",
+  employees: "Person",
   role_assignments: "Role",
   timesheets: "Timesheet",
   auth: "Auth",
@@ -43,7 +43,7 @@ export default async function AuditPage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Audit log</h1>
         <p className="text-sm text-muted-foreground">
-          Every create, change and delete across shifts, events, employees and roles.
+          Every create, change and delete across shifts, events, people and roles.
         </p>
       </div>
 

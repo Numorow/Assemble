@@ -15,7 +15,7 @@ export type NavItem = { href: string; label: string; icon: LucideIcon };
 
 export const NAV: NavItem[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/admin/employees", label: "Employees", icon: Users },
+  { href: "/admin/employees", label: "People", icon: Users },
   { href: "/admin/events", label: "Events", icon: CalendarRange },
   { href: "/admin/schedule", label: "Schedule", icon: CalendarClock },
   { href: "/admin/timesheets", label: "Timesheets", icon: Clock },

@@ -218,7 +218,7 @@ export function EmployeesTable({
                   colSpan={columns.length}
                   className="h-32 text-center text-sm text-muted-foreground"
                 >
-                  No employees yet. Add your first crew member.
+                  No people yet. Add your first crew member.
                 </TableCell>
               </TableRow>
             )}
@@ -227,7 +227,7 @@ export function EmployeesTable({
       </div>
 
       <p className="text-xs text-muted-foreground">
-        {table.getRowModel().rows.length} of {employees.length} employees
+        {table.getRowModel().rows.length} of {employees.length} people
       </p>
     </div>
   );

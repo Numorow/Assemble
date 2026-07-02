@@ -129,7 +129,7 @@ export function computeWarnings(d: ShiftDraft, ctx: WarningCtx): ShiftWarning[] 
       out.push({
         code: "unavailable",
         severity: "warn",
-        message: "Employee marked unavailable.",
+        message: "Person marked unavailable.",
       });
     }
   }

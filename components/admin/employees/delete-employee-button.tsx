@@ -46,7 +46,7 @@ export function DeleteEmployeeButton({
       ) : (
         <Trash2 className="mr-1.5 h-3.5 w-3.5" />
       )}
-      Delete employee
+      Delete person
     </Button>
   );
 }

@@ -25,7 +25,7 @@ import { DeleteEmployeeButton } from "@/components/admin/employees/delete-employ
 import { LicenceManager } from "@/components/admin/employees/licence-manager";
 import { RoleUpgradeControl } from "@/components/admin/employees/role-upgrade-control";
 
-export const metadata = { title: "Employee" };
+export const metadata = { title: "Person" };
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -74,7 +74,7 @@ export default async function EmployeeDetailPage({
         href="/admin/employees"
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="h-4 w-4" /> Employees
+        <ArrowLeft className="h-4 w-4" /> People
       </Link>
 
       {/* Header */}
@@ -262,7 +262,7 @@ export default async function EmployeeDetailPage({
               Danger zone
             </h2>
             <p className="text-sm text-muted-foreground">
-              Permanently delete this employee and their login. Only possible
+              Permanently delete this person and their login. Only possible
               when they have no shift, timesheet or clock history — otherwise
               archive them.
             </p>

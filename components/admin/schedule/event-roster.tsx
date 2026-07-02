@@ -65,7 +65,7 @@ export function EventRoster({
               <TableHead>Date</TableHead>
               <TableHead>Time</TableHead>
               <TableHead>Role</TableHead>
-              <TableHead>Employee</TableHead>
+              <TableHead>Person</TableHead>
               <TableHead>Confirm</TableHead>
               <TableHead>Clock</TableHead>
             </TableRow>

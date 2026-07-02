@@ -20,7 +20,7 @@ type Row = Record<string, string | number>;
 function buildRows(periodLabel: string, timesheets: AdminTimesheet[]): Row[] {
   return timesheets.map((t) => ({
     Crew: crewName(t),
-    "Employee ID": t.employee?.id ?? "",
+    "Person ID": t.employee?.id ?? "",
     "Pay period": periodLabel,
     Event: t.event?.name ?? "",
     Date: t.shift ? awstDayKey(t.shift.start_at) : "",

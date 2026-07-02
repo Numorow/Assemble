@@ -55,7 +55,7 @@ export function DayView({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Employee</TableHead>
+              <TableHead>Person</TableHead>
               <TableHead>Event</TableHead>
               <TableHead>Time</TableHead>
               <TableHead>Role</TableHead>

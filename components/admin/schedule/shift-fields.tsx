@@ -140,7 +140,7 @@ export function ShiftFields({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label>Employee</Label>
+          <Label>Person</Label>
           <Select
             value={form.assignedEmployeeId}
             onValueChange={(v) => set({ assignedEmployeeId: v })}

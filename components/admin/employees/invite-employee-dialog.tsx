@@ -101,14 +101,14 @@ export function InviteEmployeeDialog({
       <DialogTrigger asChild>
         <Button>
           <UserPlus className="mr-2 h-4 w-4" />
-          Add employee
+          Add person
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         {link ? (
           <>
             <DialogHeader>
-              <DialogTitle>Employee added</DialogTitle>
+              <DialogTitle>Person added</DialogTitle>
               <DialogDescription>
                 Share this secure login link with {form.fullName} so they can set
                 a password and finish onboarding. Optional — you can send it
@@ -139,7 +139,7 @@ export function InviteEmployeeDialog({
         ) : (
           <form onSubmit={submit}>
             <DialogHeader>
-              <DialogTitle>Add employee</DialogTitle>
+              <DialogTitle>Add person</DialogTitle>
               <DialogDescription>
                 Add a crew member. You&apos;ll get a secure link to share so they
                 can log in and finish onboarding.
@@ -229,7 +229,7 @@ export function InviteEmployeeDialog({
             <DialogFooter>
               <Button type="submit" disabled={loading}>
                 {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Add employee
+                Add person
               </Button>
             </DialogFooter>
           </form>
