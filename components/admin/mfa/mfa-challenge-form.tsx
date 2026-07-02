@@ -9,7 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function MfaChallengeForm() {
+export function MfaChallengeForm({
+  redirectTo = "/admin",
+}: {
+  /** Destination after a successful verify. Pass null to stay on the current
+   *  page and refresh — used by /reset-password to reveal the password form
+   *  once the session is elevated to AAL2. */
+  redirectTo?: string | null;
+} = {}) {
   const router = useRouter();
   const supabase = createClient();
   const [factorId, setFactorId] = useState<string | null>(null);
@@ -45,7 +52,7 @@ export function MfaChallengeForm() {
       toast.error(error.message);
       return;
     }
-    router.replace("/admin");
+    if (redirectTo) router.replace(redirectTo);
     router.refresh();
   }
 
