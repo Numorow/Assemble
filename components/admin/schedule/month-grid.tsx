@@ -20,6 +20,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { ShiftChip } from "./shift-chip";
 import { DayCell } from "./day-cell";
 import { CrewAvatar } from "./crew-avatar";
@@ -29,6 +30,11 @@ import {
   worstSeverity,
   type WarningCtx,
 } from "@/lib/scheduling/conflicts";
+import {
+  formatWindowRange,
+  type FortnightHours,
+} from "@/lib/scheduling/fortnight-hours";
+import { minutesToHm } from "@/lib/time/duration";
 import {
   moveShift,
   assignEmployee,
@@ -59,6 +65,7 @@ export function MonthGrid({
   monthKey,
   shifts: initialShifts,
   employees,
+  fortnightHours,
   holidays,
   ctx,
   canManage,
@@ -68,6 +75,7 @@ export function MonthGrid({
   monthKey: string; // "YYYY-MM"
   shifts: ScheduleShift[];
   employees: ScheduleEmployee[];
+  fortnightHours?: FortnightHours;
   holidays: PublicHoliday[];
   ctx: WarningCtx;
   canManage: boolean;
@@ -78,6 +86,7 @@ export function MonthGrid({
   const [shifts, setShifts] = useState(initialShifts);
   useEffect(() => setShifts(initialShifts), [initialShifts]);
   const [pendingDelete, setPendingDelete] = useState<ScheduleShift | null>(null);
+  const [saveAudit, setSaveAudit] = useState(true);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
   );
@@ -216,24 +225,30 @@ export function MonthGrid({
     })();
   }
 
-  function performDelete(shift: ScheduleShift) {
+  function performDelete(shift: ScheduleShift, withAudit = false) {
     const prev = shifts;
     setShifts((cur) => cur.filter((s) => s.id !== shift.id));
     void (async () => {
-      const r = await deleteShift(shift.id);
+      const r = await deleteShift(shift.id, { saveAudit: withAudit });
       if (r.error) {
         setShifts(prev);
         toast.error(r.error);
       } else {
-        toast.success("Shift deleted");
+        toast.success(
+          withAudit ? "Shift deleted — history saved to the audit log" : "Shift deleted",
+        );
         router.refresh();
       }
     })();
   }
 
   function requestDelete(shift: ScheduleShift) {
-    if (shift.published_at) setPendingDelete(shift);
-    else performDelete(shift);
+    if (shift.published_at) {
+      setSaveAudit(true);
+      setPendingDelete(shift);
+    } else {
+      performDelete(shift);
+    }
   }
 
   const rows: { empId: string; label: string; employee?: ScheduleEmployee }[] = [
@@ -286,6 +301,25 @@ export function MonthGrid({
                   />
                 ) : null}
                 <span className="truncate">{row.label}</span>
+                {row.employee && fortnightHours ? (
+                  <span
+                    className="ml-auto shrink-0 text-[10px] font-normal tabular-nums text-muted-foreground"
+                    title={fortnightHours.windows
+                      .map(
+                        (w, i) =>
+                          `Fortnight ${formatWindowRange(w)}: ${minutesToHm(
+                            fortnightHours.totals[row.empId]?.[i] ?? 0,
+                          )} rostered`,
+                      )
+                      .join("\n")}
+                  >
+                    {fortnightHours.windows
+                      .map((_, i) =>
+                        minutesToHm(fortnightHours.totals[row.empId]?.[i] ?? 0),
+                      )
+                      .join(" · ")}
+                  </span>
+                ) : null}
               </div>
               {days.map((d) => {
                 const cellShifts = buckets.get(row.empId)?.get(d.key) ?? [];
@@ -311,7 +345,9 @@ export function MonthGrid({
                         warnSeverity={sevByShift.get(s.id) ?? null}
                         draggable={canManage && !s.locked}
                         onDelete={
-                          canManage && !s.locked
+                          canManage &&
+                          !s.locked &&
+                          s.start_at > new Date().toISOString()
                             ? () => requestDelete(s)
                             : undefined
                         }
@@ -339,6 +375,18 @@ export function MonthGrid({
             Deleting it removes it from the schedule and can&apos;t be undone.
           </DialogDescription>
         </DialogHeader>
+        <div className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            id="save-shift-audit"
+            checked={saveAudit}
+            onChange={(e) => setSaveAudit(e.target.checked)}
+            className="h-4 w-4 accent-primary"
+          />
+          <Label htmlFor="save-shift-audit" className="cursor-pointer font-normal">
+            Save this shift&apos;s details to the audit log
+          </Label>
+        </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setPendingDelete(null)}>
             Cancel
@@ -348,7 +396,7 @@ export function MonthGrid({
             onClick={() => {
               const s = pendingDelete;
               setPendingDelete(null);
-              if (s) performDelete(s);
+              if (s) performDelete(s, saveAudit);
             }}
           >
             Delete shift

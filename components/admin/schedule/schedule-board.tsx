@@ -39,6 +39,7 @@ import type {
   AvailabilityRow,
 } from "@/lib/queries/schedule";
 import type { RoleRates } from "@/lib/payroll/rates";
+import type { FortnightHours } from "@/lib/scheduling/fortnight-hours";
 import { MonthGrid } from "./month-grid";
 import { DayView } from "./day-view";
 import { UnfilledView } from "./unfilled-view";
@@ -62,6 +63,7 @@ export function ScheduleBoard({
   availability,
   holidays,
   roleRates,
+  fortnightHours,
   canManage,
   canUnlock,
 }: {
@@ -75,6 +77,7 @@ export function ScheduleBoard({
   availability: AvailabilityRow[];
   holidays: PublicHoliday[];
   roleRates: Record<string, RoleRates>;
+  fortnightHours?: FortnightHours;
   canManage: boolean;
   canUnlock: boolean;
 }) {
@@ -295,6 +298,7 @@ export function ScheduleBoard({
           monthKey={monthKey}
           shifts={shifts}
           employees={employees}
+          fortnightHours={fortnightHours}
           holidays={holidays}
           ctx={ctx}
           canManage={canManage}

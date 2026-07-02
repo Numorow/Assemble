@@ -52,6 +52,31 @@ export async function listShiftsInRange(
   return (data ?? []) as unknown as ScheduleShift[];
 }
 
+/** Lean shift set for fortnight-hours totals: assigned, non-cancelled only.
+ *  Deliberately ignores the board's event filter — the number beside a crew
+ *  member's name should reflect their whole load, not one event's slice. */
+export async function listAssignedShiftTotalsInRange(
+  startISO: string,
+  endISO: string,
+): Promise<
+  {
+    assigned_employee_id: string | null;
+    start_at: string;
+    end_at: string;
+    break_minutes: number;
+  }[]
+> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("shifts")
+    .select("assigned_employee_id, start_at, end_at, break_minutes")
+    .gte("start_at", startISO)
+    .lt("start_at", endISO)
+    .not("assigned_employee_id", "is", null)
+    .neq("confirm_status", "cancelled");
+  return data ?? [];
+}
+
 export async function listEventRosterShifts(
   eventId: string,
 ): Promise<ScheduleShift[]> {

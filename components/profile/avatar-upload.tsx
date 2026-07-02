@@ -15,6 +15,10 @@ const MAX_BYTES = 5 * 1024 * 1024;
  * Avatar with a camera badge that uploads a new photo to the public `avatars`
  * bucket and saves the URL to profiles.avatar_url. Shared by the employee
  * profile and the admin account page. Reuses the document-manager upload flow.
+ *
+ * `persistUrl` overrides how the uploaded URL is saved — the admin employee
+ * page passes a bound super-admin action so photos can be set for other crew
+ * (uploads land in the target user's folder via `userId`).
  */
 export function AvatarUpload({
   userId,
@@ -22,12 +26,14 @@ export function AvatarUpload({
   name,
   initials,
   className,
+  persistUrl,
 }: {
   userId: string;
   avatarUrl: string | null;
   name: string;
   initials: string;
   className?: string;
+  persistUrl?: (url: string) => Promise<{ ok?: boolean; error?: string }>;
 }) {
   const [pending, start] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -62,7 +68,7 @@ export function AvatarUpload({
       return;
     }
     const { data } = supabase.storage.from("avatars").getPublicUrl(path);
-    const res = await setMyAvatarUrl(data.publicUrl);
+    const res = await (persistUrl ?? setMyAvatarUrl)(data.publicUrl);
     if (res.error) {
       toast.error(res.error);
       return;

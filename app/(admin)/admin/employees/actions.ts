@@ -252,6 +252,34 @@ export async function setOnboardingComplete(
   return { ok: true };
 }
 
+/**
+ * Super-admin-only: set another user's profile photo. The upload itself goes
+ * to the target's folder in the avatars bucket (storage policy
+ * `avatars_super_admin_manage_*` permits that for super admins); this action
+ * persists the resulting public URL onto their profile.
+ */
+export async function setEmployeeAvatarUrl(
+  profileId: string,
+  url: string,
+): Promise<ActionResult> {
+  const user = await getSessionUser();
+  if (!user || user.role !== "super_admin") return { error: "Not authorised" };
+  if (!z.string().uuid().safeParse(profileId).success)
+    return { error: "Invalid profile" };
+
+  const prefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/`;
+  if (!url.startsWith(prefix)) return { error: "Invalid avatar URL" };
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ avatar_url: url })
+    .eq("id", profileId);
+  if (error) return { error: error.message };
+  revalidatePath("/admin/employees");
+  return { ok: true };
+}
+
 export async function updateEmployeeDetails(
   employeeId: string,
   profileId: string,

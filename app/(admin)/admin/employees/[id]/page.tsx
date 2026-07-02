@@ -24,6 +24,8 @@ import { EditEmployeeForm } from "@/components/admin/employees/edit-employee-for
 import { DeleteEmployeeButton } from "@/components/admin/employees/delete-employee-button";
 import { LicenceManager } from "@/components/admin/employees/licence-manager";
 import { RoleUpgradeControl } from "@/components/admin/employees/role-upgrade-control";
+import { AvatarUpload } from "@/components/profile/avatar-upload";
+import { setEmployeeAvatarUrl } from "@/app/(admin)/admin/employees/actions";
 
 export const metadata = { title: "Person" };
 
@@ -81,10 +83,20 @@ export default async function EmployeeDetailPage({
       <Card>
         <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
-            <Avatar className="h-14 w-14">
-              {p?.avatar_url && <AvatarImage src={p.avatar_url} alt={name} />}
-              <AvatarFallback>{initials}</AvatarFallback>
-            </Avatar>
+            {canManageRoles && employee.profile_id ? (
+              <AvatarUpload
+                userId={employee.profile_id}
+                avatarUrl={p?.avatar_url ?? null}
+                name={name}
+                initials={initials}
+                persistUrl={setEmployeeAvatarUrl.bind(null, employee.profile_id)}
+              />
+            ) : (
+              <Avatar className="h-14 w-14">
+                {p?.avatar_url && <AvatarImage src={p.avatar_url} alt={name} />}
+                <AvatarFallback>{initials}</AvatarFallback>
+              </Avatar>
+            )}
             <div>
               <h1 className="text-xl font-bold tracking-tight">{name}</h1>
               <p className="text-sm text-muted-foreground">{p?.email ?? "—"}</p>

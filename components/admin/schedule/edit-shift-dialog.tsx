@@ -21,12 +21,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import {
   updateShift,
   duplicateShift,
   setLock,
   cancelShift,
   deleteDraftShift,
+  deleteShift,
 } from "@/app/(admin)/admin/schedule/actions";
 import { isoToAwstLocalInput } from "@/lib/time/awst";
 import { formatShiftConfirmation } from "@/lib/scheduling/confirmation";
@@ -61,10 +63,16 @@ export function EditShiftDialog({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [form, setForm] = useState<ShiftFormState>(EMPTY_SHIFT);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [saveAudit, setSaveAudit] = useState(true);
   const set = (patch: Partial<ShiftFormState>) =>
     setForm((f) => ({ ...f, ...patch }));
 
   useEffect(() => {
+    if (open) {
+      setConfirmingDelete(false);
+      setSaveAudit(true);
+    }
     if (open && shift) {
       setForm({
         eventId: shift.event_id,
@@ -194,22 +202,51 @@ export function EditShiftDialog({
                 Copy text
               </Button>
               {shift.published_at ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="text-destructive"
-                  disabled={pending || !editable}
-                  onClick={() =>
-                    act(() => cancelShift(shift.id), {
-                      close: true,
-                      msg: "Shift cancelled",
-                    })
-                  }
-                >
-                  <XCircle className="mr-1.5 h-3.5 w-3.5" />
-                  Cancel
-                </Button>
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="text-destructive"
+                    disabled={pending || !editable}
+                    onClick={() =>
+                      act(() => cancelShift(shift.id), {
+                        close: true,
+                        msg: "Shift cancelled",
+                      })
+                    }
+                  >
+                    <XCircle className="mr-1.5 h-3.5 w-3.5" />
+                    Cancel
+                  </Button>
+                  {shift.start_at > new Date().toISOString() && (
+                    <Button
+                      type="button"
+                      variant={confirmingDelete ? "destructive" : "outline"}
+                      size="sm"
+                      className={confirmingDelete ? undefined : "text-destructive"}
+                      disabled={pending || !editable}
+                      onClick={() => {
+                        if (!confirmingDelete) {
+                          setConfirmingDelete(true);
+                          return;
+                        }
+                        act(
+                          () => deleteShift(shift.id, { saveAudit }),
+                          {
+                            close: true,
+                            msg: saveAudit
+                              ? "Shift deleted — history saved to the audit log"
+                              : "Shift deleted",
+                          },
+                        );
+                      }}
+                    >
+                      <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                      {confirmingDelete ? "Confirm delete" : "Delete"}
+                    </Button>
+                  )}
+                </>
               ) : (
                 <Button
                   type="button"
@@ -229,6 +266,23 @@ export function EditShiftDialog({
                 </Button>
               )}
             </div>
+            {confirmingDelete && (
+              <div className="flex w-full items-center gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2">
+                <input
+                  type="checkbox"
+                  id="edit-save-shift-audit"
+                  checked={saveAudit}
+                  onChange={(e) => setSaveAudit(e.target.checked)}
+                  className="h-4 w-4 accent-primary"
+                />
+                <Label
+                  htmlFor="edit-save-shift-audit"
+                  className="cursor-pointer text-xs font-normal"
+                >
+                  Save this shift&apos;s details to the audit log before deleting
+                </Label>
+              </div>
+            )}
             <Button type="submit" disabled={pending || !editable}>
               {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Save
