@@ -95,7 +95,9 @@ export async function listStaffProfiles(): Promise<
   const supabase = await createClient();
   const { data } = await supabase
     .from("role_assignments")
-    .select("user_id, profile:profiles(id, full_name, email)")
+    // role_assignments has two FKs to profiles (user_id, granted_by) — the
+    // embed must name the user_id one or PostgREST rejects it as ambiguous.
+    .select("user_id, profile:profiles!role_assignments_user_id_fkey(id, full_name, email)")
     .in("role", ["super_admin", "admin", "scheduler", "site_lead"]);
 
   const seen = new Set<string>();

@@ -26,7 +26,7 @@ export default async function EmployeeLayout({
 
   return (
     <div className="mx-auto flex min-h-screen max-w-lg flex-col bg-background">
-      <header className="pt-safe sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/95 px-4 backdrop-blur">
+      <header className="pt-safe sticky top-0 z-30 flex h-14 items-center justify-between border-b border-sidebar-border bg-sidebar px-4 text-sidebar-foreground">
         <div className="flex items-center gap-2">
           <Logo size="sm" />
         </div>

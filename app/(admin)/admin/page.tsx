@@ -143,16 +143,18 @@ export default async function AdminDashboardPage() {
             ) : (
               <ul className="mt-3 divide-y">
                 {d.todayShiftsList.map((s) => (
-                  <li key={s.id} className="flex items-center gap-3 py-2">
-                    <div className="w-24 shrink-0 text-xs text-muted-foreground">
+                  <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2">
+                    <div className="w-20 shrink-0 text-xs text-muted-foreground sm:w-24">
                       {formatAwstTime(s.start_at)}–{formatAwstTime(s.end_at)}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{crew(s)}</p>
                       <p className="truncate text-xs text-muted-foreground">{s.event?.name ?? "—"}</p>
                     </div>
-                    <ConfirmBadge status={s.confirm_status} />
-                    <ClockBadge status={s.clock_status} />
+                    <div className="flex shrink-0 items-center gap-2">
+                      <ConfirmBadge status={s.confirm_status} />
+                      <ClockBadge status={s.clock_status} />
+                    </div>
                   </li>
                 ))}
               </ul>

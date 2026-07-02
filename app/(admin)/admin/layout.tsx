@@ -39,8 +39,8 @@ export default async function AdminLayout({
 
         {/* Brand cluster: logo + Dashboard, desktop only */}
         <div className="hidden items-center gap-3 md:flex">
-          <Link href="/admin" className="flex items-center">
-            <Logo size="md" className="h-[38px]" />
+          <Link href="/admin" className="flex shrink-0 items-center">
+            <Logo size="md" />
           </Link>
           <div className="h-6 w-px bg-sidebar-border" />
           <AdminDashboardLink />

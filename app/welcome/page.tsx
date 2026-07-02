@@ -12,13 +12,13 @@ export default async function WelcomePage() {
   if (!user) redirect("/login");
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-muted/40 px-4 py-10">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-sidebar px-4 py-10">
       <div className="mb-8 flex flex-col items-center text-center">
         <Logo size="lg" />
-        <h1 className="mt-4 text-2xl font-bold tracking-tight">
+        <h1 className="mt-5 text-2xl font-bold tracking-tight text-white">
           Welcome, {displayName(user)}
         </h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="mt-1 text-sm text-sidebar-foreground/85">
           Set a password to finish setting up your Assemble account.
         </p>
       </div>

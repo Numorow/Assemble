@@ -10,10 +10,10 @@ export const metadata: Metadata = { title: "Sign in" };
 
 export default function LoginPage() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-muted/40 px-4 py-10">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-sidebar px-4 py-10">
       <div className="mb-8 flex flex-col items-center text-center">
         <Logo size="lg" />
-        <p className="mt-4 text-sm text-muted-foreground">
+        <p className="mt-5 text-sm text-sidebar-foreground/85">
           Crew. Rosters. Timesheets. Payroll-ready.
         </p>
       </div>
@@ -41,8 +41,8 @@ export default function LoginPage() {
       </Card>
 
       <div className="mt-8 flex flex-col items-center gap-2">
-        <KyronLogo className="h-6 opacity-80" />
-        <p className="text-xs text-muted-foreground">
+        <KyronLogo tone="onDark" className="h-6 opacity-90" />
+        <p className="text-xs text-sidebar-foreground/70">
           An internal tool by Kyron Events · Internal use only
         </p>
       </div>
