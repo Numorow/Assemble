@@ -1,5 +1,10 @@
 // Pure duration helpers (no timezone math — see awst.ts for wall-clock).
 
+/** Whole hours, rounded: "34h". For compact displays where minutes are noise. */
+export function minutesToWholeH(mins: number): string {
+  return `${Math.round(Math.max(0, mins) / 60)}h`;
+}
+
 /** "7h 30m" / "45m" / "8h". Negative or zero -> "0m". */
 export function minutesToHm(mins: number): string {
   const m = Math.max(0, Math.round(mins));

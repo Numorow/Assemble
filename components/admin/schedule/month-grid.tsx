@@ -34,7 +34,7 @@ import {
   formatWindowRange,
   type FortnightHours,
 } from "@/lib/scheduling/fortnight-hours";
-import { minutesToHm } from "@/lib/time/duration";
+import { minutesToHm, minutesToWholeH } from "@/lib/time/duration";
 import {
   moveShift,
   assignEmployee,
@@ -59,6 +59,12 @@ const decodeCell = (id: string) => {
 
 function empLabel(e: ScheduleEmployee) {
   return e.profile?.preferred_name || e.profile?.full_name || "Unnamed";
+}
+
+function nameInitials(label: string) {
+  const parts = label.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
 export function MonthGrid({
@@ -266,9 +272,9 @@ export function MonthGrid({
     <DndContext sensors={sensors} onDragEnd={onDragEnd}>
       <div className="overflow-x-hidden rounded-lg border bg-card">
         <div
-          className="grid w-full text-xs"
+          className="grid w-full text-xs [--crew-col:5.5rem] md:[--crew-col:13rem]"
           style={{
-            gridTemplateColumns: `11rem repeat(${days.length}, minmax(0, 1fr))`,
+            gridTemplateColumns: `var(--crew-col) repeat(${days.length}, minmax(0, 1fr))`,
           }}
         >
           {/* Header */}
@@ -300,26 +306,34 @@ export function MonthGrid({
                     avatarUrl={row.employee.profile?.avatar_url}
                   />
                 ) : null}
-                <span className="truncate">{row.label}</span>
-                {row.employee && fortnightHours ? (
-                  <span
-                    className="ml-auto shrink-0 text-[10px] font-normal tabular-nums text-muted-foreground"
-                    title={fortnightHours.windows
-                      .map(
-                        (w, i) =>
-                          `Fortnight ${formatWindowRange(w)}: ${minutesToHm(
-                            fortnightHours.totals[row.empId]?.[i] ?? 0,
-                          )} rostered`,
-                      )
-                      .join("\n")}
-                  >
-                    {fortnightHours.windows
-                      .map((_, i) =>
-                        minutesToHm(fortnightHours.totals[row.empId]?.[i] ?? 0),
-                      )
-                      .join(" · ")}
-                  </span>
-                ) : null}
+                <div className="min-w-0 flex-1">
+                  {/* Full name at normal widths; initials when compressed. */}
+                  <div className="hidden truncate md:block">{row.label}</div>
+                  <div className="md:hidden">{nameInitials(row.label)}</div>
+                  {/* Hours live under the name and are the first thing to go
+                      when space runs out. Zero-hour fortnights stay silent. */}
+                  {row.employee &&
+                  fortnightHours &&
+                  (fortnightHours.totals[row.empId] ?? []).some((m) => m > 0) ? (
+                    <div
+                      className="hidden truncate text-[10px] font-normal tabular-nums text-muted-foreground md:block"
+                      title={fortnightHours.windows
+                        .map(
+                          (w, i) =>
+                            `Fortnight ${formatWindowRange(w)}: ${minutesToHm(
+                              fortnightHours.totals[row.empId]?.[i] ?? 0,
+                            )} rostered`,
+                        )
+                        .join("\n")}
+                    >
+                      {fortnightHours.windows
+                        .map((_, i) => fortnightHours.totals[row.empId]?.[i] ?? 0)
+                        .filter((m) => m > 0)
+                        .map((m) => minutesToWholeH(m))
+                        .join(" · ")}
+                    </div>
+                  ) : null}
+                </div>
               </div>
               {days.map((d) => {
                 const cellShifts = buckets.get(row.empId)?.get(d.key) ?? [];
