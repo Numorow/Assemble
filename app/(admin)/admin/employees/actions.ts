@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/auth";
 import { isAdminRole, ASSIGNABLE_ROLES, type AssignableRole } from "@/lib/constants/roles";
 import type { EmployeeStatus, EmploymentType } from "@/lib/constants/employees";
+import { sendEmail } from "@/lib/email/resend";
+import { buildInviteEmail } from "@/lib/email/invite-email";
 
 type ActionResult<T = unknown> = {
   ok?: boolean;
@@ -43,7 +45,13 @@ export async function inviteEmployee(input: {
   mobile?: string;
   employmentType?: EmploymentType | "";
   classificationId?: string;
-}): Promise<ActionResult<{ onboardingLink?: string }>> {
+}): Promise<
+  ActionResult<{
+    onboardingLink?: string;
+    emailSent?: boolean;
+    emailError?: string;
+  }>
+> {
   const admin = await requireAdmin();
   if (!admin) return { error: "Not authorised" };
 
@@ -89,7 +97,28 @@ export async function inviteEmployee(input: {
             : "Invite failed"),
       };
     revalidatePath("/admin/employees");
-    return { ok: true, onboardingLink: out.onboardingLink };
+
+    // Email the invite. The emailed link goes through the /auth/link bridge on
+    // the canonical domain so inbox scanners can't consume the one-time token;
+    // the copyable link stays as a manual fallback either way.
+    let emailSent = false;
+    let emailError: string | undefined;
+    const tokenHash = out.onboardingLink
+      ? new URL(out.onboardingLink).searchParams.get("token_hash")
+      : null;
+    if (tokenHash) {
+      const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://kyronassemble.app";
+      const emailLink = `${site}/auth/link?token_hash=${tokenHash}&type=invite&next=%2Fwelcome`;
+      const firstName = parsed.data.fullName.trim().split(/\s+/)[0];
+      const mail = buildInviteEmail({ firstName, link: emailLink });
+      const sendRes = await sendEmail({ to: parsed.data.email, ...mail });
+      emailSent = sendRes.ok;
+      if (!sendRes.ok) emailError = sendRes.error;
+    } else {
+      emailError = "No invite token returned";
+    }
+
+    return { ok: true, onboardingLink: out.onboardingLink, emailSent, emailError };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Invite failed" };
   }

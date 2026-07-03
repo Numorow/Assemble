@@ -1,7 +1,9 @@
 import "server-only";
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
-const DEFAULT_FROM = "Kyron Events <noreply@kyronevents.com>";
+// kyronassemble.app is the app's primary domain — it must be verified in
+// Resend for sends to go through. Override per-environment with RESEND_FROM.
+const DEFAULT_FROM = "Assemble <team@kyronassemble.app>";
 
 export type SendResult = { ok: boolean; error?: string };
 

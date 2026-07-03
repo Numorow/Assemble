@@ -45,11 +45,15 @@ export function InviteEmployeeDialog({
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [link, setLink] = useState<string | null>(null);
+  const [emailStatus, setEmailStatus] = useState<
+    { sent: true } | { sent: false; reason: string } | null
+  >(null);
   const [copied, setCopied] = useState(false);
 
   function reset() {
     setForm(EMPTY);
     setLink(null);
+    setEmailStatus(null);
     setCopied(false);
   }
 
@@ -74,7 +78,16 @@ export function InviteEmployeeDialog({
       toast.error(res.error);
       return;
     }
-    toast.success(`${form.fullName} added`);
+    if (res.emailSent) {
+      toast.success(`Invitation emailed to ${form.email.trim()}`);
+      setEmailStatus({ sent: true });
+    } else {
+      toast.warning("Person added, but the invite email couldn't be sent");
+      setEmailStatus({
+        sent: false,
+        reason: res.emailError ?? "Unknown email error",
+      });
+    }
     setLink(res.onboardingLink ?? null);
     if (!res.onboardingLink) {
       setOpen(false);
@@ -108,13 +121,20 @@ export function InviteEmployeeDialog({
         {link ? (
           <>
             <DialogHeader>
-              <DialogTitle>Person added</DialogTitle>
+              <DialogTitle>
+                {emailStatus?.sent ? "Invitation sent" : "Person added"}
+              </DialogTitle>
               <DialogDescription>
-                Share this secure login link with {form.fullName} so they can set
-                a password and finish onboarding. Optional — you can send it
-                whenever you&apos;re ready.
+                {emailStatus?.sent
+                  ? `We've emailed ${form.fullName} their invitation with a secure setup link. You can also copy the link below as a backup (e.g. to send by text).`
+                  : `Share this secure login link with ${form.fullName} so they can set a password and finish onboarding.`}
               </DialogDescription>
             </DialogHeader>
+            {emailStatus && !emailStatus.sent && (
+              <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-foreground">
+                The invite email couldn&apos;t be sent: {emailStatus.reason}
+              </p>
+            )}
             <div className="flex items-center gap-2">
               <Input readOnly value={link} className="text-xs" />
               <Button type="button" size="icon" variant="outline" onClick={copyLink}>
@@ -141,8 +161,8 @@ export function InviteEmployeeDialog({
             <DialogHeader>
               <DialogTitle>Add person</DialogTitle>
               <DialogDescription>
-                Add a crew member. You&apos;ll get a secure link to share so they
-                can log in and finish onboarding.
+                Add a crew member. They&apos;ll be emailed an Assemble invitation
+                with a secure link to set up their account.
               </DialogDescription>
             </DialogHeader>
 
