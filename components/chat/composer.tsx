@@ -1,14 +1,29 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Send } from "lucide-react";
+import { Send, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { sendMessage } from "@/lib/actions/chat";
 import { Button } from "@/components/ui/button";
 
-export function Composer({ roomId }: { roomId: string }) {
+/** A trailing partial @kyro mention ("@", "@k", … "@kyro"). */
+const PARTIAL_MENTION = /(^|\s)@(k(y(r(o)?)?)?)?$/i;
+
+export function Composer({
+  roomId,
+  agentInRoom = false,
+}: {
+  roomId: string;
+  /** Kyro is a member of this room — offer @kyro autocomplete. */
+  agentInRoom?: boolean;
+}) {
   const [text, setText] = useState("");
   const [pending, start] = useTransition();
+  const showMentionHint = agentInRoom && PARTIAL_MENTION.test(text);
+
+  function completeMention() {
+    setText((t) => t.replace(PARTIAL_MENTION, "$1@kyro "));
+  }
 
   function submit() {
     const body = text.trim();
@@ -41,12 +56,34 @@ export function Composer({ roomId }: { roomId: string }) {
         e.preventDefault();
         submit();
       }}
-      className="flex items-end gap-2 border-t bg-background p-3"
+      className="relative flex items-end gap-2 border-t bg-background p-3"
     >
+      {showMentionHint && (
+        <button
+          type="button"
+          onMouseDown={(e) => {
+            e.preventDefault(); // keep textarea focus
+            completeMention();
+          }}
+          className="absolute bottom-full left-3 mb-1.5 flex items-center gap-1.5 rounded-lg border bg-popover px-2.5 py-1.5 text-xs shadow-md hover:bg-primary/10"
+        >
+          <Sparkles className="h-3.5 w-3.5 text-primary" />
+          <span className="font-semibold">Kyro</span>
+          <span className="text-muted-foreground">@kyro · ask the assistant</span>
+          <kbd className="ml-1 rounded border bg-muted px-1 text-[10px] text-muted-foreground">
+            Tab
+          </kbd>
+        </button>
+      )}
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
+          if (showMentionHint && (e.key === "Tab" || e.key === "Enter")) {
+            e.preventDefault();
+            completeMention();
+            return;
+          }
           if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
             submit();

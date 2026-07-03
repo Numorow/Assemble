@@ -75,7 +75,7 @@ export const TOOL_DEFS: Anthropic.Tool[] = [
   {
     name: "create_event",
     description:
-      "Create a new event (status defaults to draft). CONFIRMATION RULE: restate the parsed details and get an explicit yes from the admin first; only then call with confirm: true. Dates are AWST day keys; bump-in/out are AWST datetimes.",
+      "Create a new event (status defaults to draft). APPROVAL-GATED: calling this shows the admin a Confirm/Cancel card and returns pending_approval — it only runs when they press Confirm. Call it once the details are settled (don't ask for a typed yes, don't re-call while pending). Dates are AWST day keys; bump-in/out are AWST datetimes.",
     input_schema: {
       type: "object",
       properties: {
@@ -94,12 +94,8 @@ export const TOOL_DEFS: Anthropic.Tool[] = [
           enum: ["draft", "planning", "roster_in_progress"],
           description: "Defaults to draft",
         },
-        confirm: {
-          type: "boolean",
-          description: "Must be true, and only after the admin explicitly confirmed",
-        },
       },
-      required: ["name", "confirm"],
+      required: ["name"],
       additionalProperties: false,
     },
   },
@@ -141,7 +137,7 @@ export const TOOL_DEFS: Anthropic.Tool[] = [
   {
     name: "create_shifts",
     description:
-      "Bulk-create DRAFT shifts for an event — one call for the whole roster, not one per shift. Crew won't see them until publish_shifts. classification_name must match a role from get_rate_card/list_employees; employee names must match list_employees. CONFIRMATION RULE: restate the roster table and get an explicit yes first; only then call with confirm: true.",
+      "Bulk-create DRAFT shifts for an event — one call for the whole roster, not one per shift. Crew won't see them until publish_shifts. classification_name must match a role from get_rate_card/list_employees; employee names must match list_employees. APPROVAL-GATED: the admin gets a Confirm/Cancel card showing the roster; it runs only on Confirm.",
     input_schema: {
       type: "object",
       properties: {
@@ -172,12 +168,8 @@ export const TOOL_DEFS: Anthropic.Tool[] = [
             additionalProperties: false,
           },
         },
-        confirm: {
-          type: "boolean",
-          description: "Must be true, and only after the admin explicitly confirmed",
-        },
       },
-      required: ["event_id", "shifts", "confirm"],
+      required: ["event_id", "shifts"],
       additionalProperties: false,
     },
   },
@@ -222,7 +214,7 @@ export const TOOL_DEFS: Anthropic.Tool[] = [
   {
     name: "publish_shifts",
     description:
-      "Publish draft shifts — crew get notified and can accept/decline. Consequential and visible to crew. CONFIRMATION RULE: state how many shifts across which days, get an explicit yes, then call with confirm: true. Already-accepted/declined shifts are never clobbered.",
+      "Publish draft shifts — crew get notified and can accept/decline. Consequential and visible to crew. APPROVAL-GATED: the admin gets a Confirm/Cancel card; it runs only on Confirm. Already-accepted/declined shifts are never clobbered.",
     input_schema: {
       type: "object",
       properties: {
@@ -232,12 +224,8 @@ export const TOOL_DEFS: Anthropic.Tool[] = [
           maxItems: 200,
           items: { type: "string" },
         },
-        confirm: {
-          type: "boolean",
-          description: "Must be true, and only after the admin explicitly confirmed",
-        },
       },
-      required: ["shift_ids", "confirm"],
+      required: ["shift_ids"],
       additionalProperties: false,
     },
   },
@@ -338,18 +326,14 @@ export const TOOL_DEFS: Anthropic.Tool[] = [
   {
     name: "email_admins",
     description:
-      "Email every super-admin/admin (e.g. a confirmation summary of actions taken). Hard-gated on the 'Kyro may email admins' setting — if it's off this tool refuses. CONFIRMATION RULE: show the subject + body, get an explicit yes, then call with confirm: true.",
+      "Email every super-admin/admin (e.g. a confirmation summary of actions taken). Hard-gated on the 'Kyro may email admins' setting — if it's off this tool refuses. APPROVAL-GATED: the admin gets a Confirm/Cancel card previewing subject + body; it sends only on Confirm.",
     input_schema: {
       type: "object",
       properties: {
         subject: { type: "string", maxLength: 150 },
         body: { type: "string", maxLength: 6000, description: "Plain text (light markdown ok)" },
-        confirm: {
-          type: "boolean",
-          description: "Must be true, and only after the admin explicitly confirmed",
-        },
       },
-      required: ["subject", "body", "confirm"],
+      required: ["subject", "body"],
       additionalProperties: false,
     },
   },

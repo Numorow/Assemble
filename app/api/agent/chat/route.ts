@@ -123,7 +123,7 @@ export async function POST(req: Request): Promise<Response> {
         system: SYSTEM_PROMPT,
         tools: TOOL_DEFS,
         messages: [...history, userMessage],
-        ctx: { user, scope: { kind: "panel" } },
+        ctx: { user, scope: { kind: "panel" }, conversationId },
         emit,
         outMessages: produced,
       });

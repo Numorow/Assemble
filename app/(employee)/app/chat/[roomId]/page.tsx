@@ -1,7 +1,12 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { notFound } from "next/navigation";
-import { getRoom, listMessages } from "@/lib/queries/chat";
+import {
+  getRoom,
+  listMessages,
+  agentIsRoomMember,
+  getAgentProfileId,
+} from "@/lib/queries/chat";
 import { ChatRoom } from "@/components/chat/chat-room";
 
 export default async function EmployeeChatRoomPage({
@@ -11,7 +16,11 @@ export default async function EmployeeChatRoomPage({
 }) {
   const room = await getRoom(params.roomId);
   if (!room) notFound();
-  const messages = await listMessages(params.roomId);
+  const [messages, agentInRoom, agentProfileId] = await Promise.all([
+    listMessages(params.roomId),
+    agentIsRoomMember(params.roomId),
+    getAgentProfileId(),
+  ]);
 
   return (
     <div className="-mx-3 flex h-[calc(100dvh-10rem)] flex-col">
@@ -27,6 +36,8 @@ export default async function EmployeeChatRoomPage({
           roomId={room.id}
           initialMessages={messages}
           canPost={!room.is_archived}
+          agentInRoom={agentInRoom}
+          agentProfileId={agentProfileId}
         />
       </div>
     </div>

@@ -26,10 +26,13 @@ function time(iso: string) {
 export function MessageItem({
   message,
   prev,
+  agentProfileId = null,
 }: {
   message: ChatMessage;
   prev?: ChatMessage;
+  agentProfileId?: string | null;
 }) {
+  const isAgent = !!agentProfileId && message.sender_id === agentProfileId;
   const grouped =
     !!prev &&
     prev.sender_id === message.sender_id &&
@@ -68,6 +71,11 @@ export function MessageItem({
         {!grouped && (
           <div className="flex items-baseline gap-2">
             <span className="text-sm font-semibold">{senderName(message)}</span>
+            {isAgent && (
+              <span className="rounded bg-primary px-1 py-px text-[9px] font-bold leading-tight text-primary-foreground">
+                AI
+              </span>
+            )}
             <span className="text-[11px] text-muted-foreground">
               {time(message.created_at)}
             </span>

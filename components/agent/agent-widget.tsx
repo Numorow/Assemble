@@ -93,6 +93,7 @@ export function AgentWidget({
         onSend={handleSend}
         onStop={chat.stop}
         onRetry={chat.retry}
+        onDecide={(id, approve) => void chat.decide(id, approve)}
         onNewConversation={chat.newConversation}
         onClose={() => setOpenState("closed")}
       />

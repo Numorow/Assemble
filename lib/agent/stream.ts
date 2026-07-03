@@ -10,6 +10,13 @@ export type AgentStreamEvent =
   | { type: "tool_start"; id: string; name: string; label: string }
   | { type: "tool_result"; id: string; name: string; ok: boolean; summary: string }
   | {
+      type: "approval_request";
+      approvalId: string;
+      toolUseId: string;
+      name: string;
+      input: unknown;
+    }
+  | {
       type: "turn_end";
       stopReason: string | null;
       usage: { input: number; output: number; cacheRead: number };

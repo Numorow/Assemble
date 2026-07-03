@@ -21,6 +21,7 @@ export function AgentPanel({
   onSend,
   onStop,
   onRetry,
+  onDecide,
   onNewConversation,
   onClose,
 }: {
@@ -32,6 +33,7 @@ export function AgentPanel({
   onSend: (text: string, files: PendingFile[]) => void;
   onStop: () => void;
   onRetry: () => void;
+  onDecide: (approvalId: string, approve: boolean) => void;
   onNewConversation: () => void;
   onClose: () => void;
 }) {
@@ -111,6 +113,7 @@ export function AgentPanel({
         error={error}
         onSuggestion={(s) => onSend(s, [])}
         onRetry={onRetry}
+        onDecide={onDecide}
       />
 
       <AgentComposer status={status} onSend={onSend} onStop={onStop} />

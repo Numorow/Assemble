@@ -112,16 +112,21 @@ export async function runAgentLoop(opts: {
       );
       const results: Anthropic.ToolResultBlockParam[] = [];
       for (const tu of toolUses) {
-        const outcome = await executeTool(tu.name, tu.input, ctx);
-        emit({
-          type: "tool_result",
-          id: tu.id,
-          name: tu.name,
-          ok: !outcome.isError,
-          summary: outcome.isError
-            ? outcome.summary
-            : (TOOL_LABELS[tu.name]?.done ?? outcome.summary),
-        });
+        const outcome = await executeTool(tu.name, tu.input, ctx, tu.id);
+        if (outcome.approval) {
+          // Parked as a Confirm/Cancel card — the panel swaps the chip for it.
+          emit({ type: "approval_request", ...outcome.approval });
+        } else {
+          emit({
+            type: "tool_result",
+            id: tu.id,
+            name: tu.name,
+            ok: !outcome.isError,
+            summary: outcome.isError
+              ? outcome.summary
+              : (TOOL_LABELS[tu.name]?.done ?? outcome.summary),
+          });
+        }
         results.push({
           type: "tool_result",
           tool_use_id: tu.id,

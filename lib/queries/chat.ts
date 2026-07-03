@@ -127,6 +127,13 @@ export async function agentIsRoomMember(roomId: string): Promise<boolean> {
   return data === true;
 }
 
+/** Kyro's profile id — for rendering the AI badge on its messages. */
+export async function getAgentProfileId(): Promise<string | null> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("agent_profile_id");
+  return (data as string | null) ?? null;
+}
+
 export async function listMessages(
   roomId: string,
   limit = 80,

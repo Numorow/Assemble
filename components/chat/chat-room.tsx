@@ -11,10 +11,16 @@ export function ChatRoom({
   roomId,
   initialMessages,
   canPost = true,
+  agentInRoom = false,
+  agentProfileId = null,
 }: {
   roomId: string;
   initialMessages: ChatMessage[];
   canPost?: boolean;
+  /** Kyro is a member here — enables @kyro autocomplete in the composer. */
+  agentInRoom?: boolean;
+  /** Kyro's profile id — its messages get the gold AI badge. */
+  agentProfileId?: string | null;
 }) {
   const { messages } = useRoomMessages(roomId, initialMessages);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -36,12 +42,17 @@ export function ChatRoom({
           </div>
         ) : (
           messages.map((m, i) => (
-            <MessageItem key={m.id} message={m} prev={messages[i - 1]} />
+            <MessageItem
+              key={m.id}
+              message={m}
+              prev={messages[i - 1]}
+              agentProfileId={agentProfileId}
+            />
           ))
         )}
         <div ref={bottomRef} />
       </div>
-      {canPost && <Composer roomId={roomId} />}
+      {canPost && <Composer roomId={roomId} agentInRoom={agentInRoom} />}
     </div>
   );
 }

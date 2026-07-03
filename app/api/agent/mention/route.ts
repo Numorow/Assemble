@@ -119,9 +119,12 @@ export async function POST(req: Request): Promise<Response> {
 
     const reply = finalText.trim();
     if (!reply) return silent();
+    // The posting secret proves this is the app server — room members can't
+    // call the RPC directly to put words in Kyro's mouth.
     const { error } = await supabase.rpc("post_agent_message", {
       p_room_id: roomId,
       p_body: reply.slice(0, 4000),
+      p_secret: process.env.AGENT_POST_SECRET ?? "",
     });
     if (error) {
       console.error("post_agent_message failed:", error.message);

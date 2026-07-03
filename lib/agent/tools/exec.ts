@@ -39,6 +39,7 @@ import {
 import { sendEmail, isEmailConfigured } from "@/lib/email/resend";
 import { logAgentAction } from "@/lib/agent/audit";
 import { getAgentSettings } from "@/lib/agent/settings";
+import { createPendingApproval, APPROVAL_GATED } from "@/lib/agent/approvals";
 import { draftQuote, type QuoteInput } from "@/lib/agent/tools/quote";
 import { SCOPED_TOOL_NAMES } from "@/lib/agent/tools/defs";
 import type { RoleRates } from "@/lib/payroll/rates";
@@ -50,6 +51,10 @@ export type AgentScope =
 export type ToolCtx = {
   user: SessionUser;
   scope: AgentScope;
+  /** Panel conversation the run belongs to — required to file approvals. */
+  conversationId?: string;
+  /** True ONLY when decideApproval executes a stored, admin-confirmed input. */
+  approvedExecution?: boolean;
 };
 
 export type ToolOutcome = {
@@ -58,14 +63,9 @@ export type ToolOutcome = {
   isError?: boolean;
   /** Short human summary for the activity chip. */
   summary: string;
+  /** Present when the call was parked as a pending approval card. */
+  approval?: { approvalId: string; toolUseId: string; name: string; input: unknown };
 };
-
-const CONFIRM_GATED = new Set([
-  "create_event",
-  "create_shifts",
-  "publish_shifts",
-  "email_admins",
-]);
 
 function ok(payload: unknown, summary: string): ToolOutcome {
   return {
@@ -133,6 +133,7 @@ export async function executeTool(
   name: string,
   rawInput: unknown,
   ctx: ToolCtx,
+  toolUseId = "",
 ): Promise<ToolOutcome> {
   const input = (rawInput ?? {}) as Record<string, unknown>;
   try {
@@ -142,14 +143,29 @@ export async function executeTool(
         "Not available in chat",
       );
     }
-    if (
-      CONFIRM_GATED.has(name) &&
-      input.confirm !== true
-    ) {
-      return fail(
-        "Confirmation required: restate the details to the admin, wait for an explicit yes, then call again with confirm: true.",
-        "Waiting for confirmation",
-      );
+    // Consequential tools never execute off a model call. They file a pending
+    // approval; the server runs the STORED input when the admin hits Confirm
+    // (decideApproval sets approvedExecution). Prompt injection can't cross this.
+    if (APPROVAL_GATED.has(name) && !ctx.approvedExecution) {
+      if (!ctx.conversationId || !toolUseId) {
+        return fail("This action needs the admin panel (no conversation context).");
+      }
+      const approvalId = await createPendingApproval({
+        conversationId: ctx.conversationId,
+        userId: ctx.user.id,
+        toolUseId,
+        toolName: name,
+        input,
+      });
+      if (!approvalId) return fail("Couldn't create the approval request.");
+      return {
+        content: JSON.stringify({
+          status: "pending_approval",
+          note: "The admin has been shown a Confirm/Cancel card for this action. STOP and wait — do not re-call this tool. You'll receive an <approval_result> message with the outcome once they decide.",
+        }),
+        summary: "Awaiting your approval",
+        approval: { approvalId, toolUseId, name, input },
+      };
     }
 
     switch (name) {

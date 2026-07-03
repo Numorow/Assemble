@@ -14,6 +14,60 @@ export type Database = {
   }
   public: {
     Tables: {
+      agent_approvals: {
+        Row: {
+          conversation_id: string
+          created_at: string
+          decided_at: string | null
+          id: string
+          input: Json
+          result: Json | null
+          status: string
+          tool_name: string
+          tool_use_id: string
+          user_id: string
+        }
+        Insert: {
+          conversation_id: string
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          input: Json
+          result?: Json | null
+          status?: string
+          tool_name: string
+          tool_use_id: string
+          user_id: string
+        }
+        Update: {
+          conversation_id?: string
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          input?: Json
+          result?: Json | null
+          status?: string
+          tool_name?: string
+          tool_use_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_approvals_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "agent_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_approvals_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_conversations: {
         Row: {
           created_at: string
@@ -1563,7 +1617,7 @@ export type Database = {
       is_site_lead_of: { Args: { event_id: string }; Returns: boolean }
       is_super_admin: { Args: never; Returns: boolean }
       post_agent_message: {
-        Args: { p_body: string; p_room_id: string }
+        Args: { p_body: string; p_room_id: string; p_secret: string }
         Returns: string
       }
       respond_to_shift: {

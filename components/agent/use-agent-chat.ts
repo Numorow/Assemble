@@ -2,13 +2,19 @@
 
 import { useCallback, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { decideApproval } from "@/lib/actions/agent";
 import type { AgentStreamEvent } from "@/lib/agent/stream";
 import type { CharacterState } from "@/components/agent/agent-character";
 import type { ToolChipData } from "@/components/agent/tool-chip";
+import type { ApprovalUi } from "@/components/agent/approval-card";
 
 export type AssistantSegment =
   | { kind: "text"; text: string }
-  | { kind: "tool"; chip: ToolChipData };
+  | { kind: "tool"; chip: ToolChipData }
+  | { kind: "approval"; approval: ApprovalUi };
+
+/** Resumption messages the UI sends on the admin's behalf — never rendered. */
+export const HIDDEN_MESSAGE_PREFIX = "<approval_result";
 
 export type AgentUiMessage =
   | { kind: "user"; text: string; attachments: string[] }
@@ -125,6 +131,31 @@ export function useAgentChat(
           }),
         );
         break;
+      case "approval_request":
+        // The running chip (keyed by tool_use id) becomes a Confirm/Cancel card.
+        setMessages((prev) =>
+          prev.map((m) => {
+            if (m.kind !== "assistant") return m;
+            return {
+              ...m,
+              segments: m.segments.map((s) =>
+                s.kind === "tool" && s.chip.id === event.toolUseId
+                  ? {
+                      kind: "approval" as const,
+                      approval: {
+                        approvalId: event.approvalId,
+                        toolUseId: event.toolUseId,
+                        name: event.name,
+                        input: event.input,
+                        status: "pending" as const,
+                      },
+                    }
+                  : s,
+              ),
+            };
+          }),
+        );
+        break;
       case "error":
         setError(event.message);
         break;
@@ -141,10 +172,14 @@ export function useAgentChat(
       lastSentRef.current = { text, files };
       if (successTimer.current) clearTimeout(successTimer.current);
 
-      setMessages((prev) => [
-        ...prev,
-        { kind: "user", text, attachments: files.map((f) => f.file.name) },
-      ]);
+      // Resumption messages (approval outcomes) go to the model, not the UI.
+      const hidden = text.startsWith(HIDDEN_MESSAGE_PREFIX);
+      if (!hidden) {
+        setMessages((prev) => [
+          ...prev,
+          { kind: "user", text, attachments: files.map((f) => f.file.name) },
+        ]);
+      }
 
       try {
         // 1. Upload attachments straight to storage (dodges request limits).
@@ -228,16 +263,59 @@ export function useAgentChat(
   const retry = useCallback(() => {
     const last = lastSentRef.current;
     if (!last || status !== "idle") return;
-    // Drop the failed exchange tail so the retry doesn't double-render.
-    setMessages((prev) => {
-      const idx = prev
-        .map((m, mi) => ({ m, mi }))
-        .filter(({ m }) => m.kind === "user")
-        .pop()?.mi;
-      return idx === undefined ? prev : prev.slice(0, idx);
-    });
+    // Hidden resumption sends never rendered a user bubble — just resend.
+    if (!last.text.startsWith(HIDDEN_MESSAGE_PREFIX)) {
+      // Drop the failed exchange tail so the retry doesn't double-render.
+      setMessages((prev) => {
+        const idx = prev
+          .map((m, mi) => ({ m, mi }))
+          .filter(({ m }) => m.kind === "user")
+          .pop()?.mi;
+        return idx === undefined ? prev : prev.slice(0, idx);
+      });
+    }
     void send(last.text, last.files);
   }, [send, status]);
+
+  /** Confirm/Cancel on an approval card: decide server-side (the stored input
+   *  executes there), reflect the outcome on the card, then resume Kyro with
+   *  a hidden <approval_result> message so it can narrate and continue. */
+  const decide = useCallback(
+    async (approvalId: string, approve: boolean) => {
+      if (status !== "idle") return;
+      const setCard = (patch: Partial<ApprovalUi>) =>
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.kind !== "assistant"
+              ? m
+              : {
+                  ...m,
+                  segments: m.segments.map((s) =>
+                    s.kind === "approval" && s.approval.approvalId === approvalId
+                      ? { kind: "approval", approval: { ...s.approval, ...patch } }
+                      : s,
+                  ),
+                },
+          ),
+        );
+
+      setCard({ status: "deciding" });
+      const res = await decideApproval(approvalId, approve);
+      if (res.error) {
+        setCard({ status: "pending" });
+        setError(res.error);
+        return;
+      }
+      setCard({ status: res.status ?? "cancelled", summary: res.summary });
+
+      const resumption =
+        res.status === "cancelled"
+          ? `${HIDDEN_MESSAGE_PREFIX} id="${approvalId}" decision="cancelled">The admin cancelled this action.</approval_result>`
+          : `${HIDDEN_MESSAGE_PREFIX} id="${approvalId}" decision="confirmed" ok="${res.ok ? "true" : "false"}">\n${res.content ?? ""}\n</approval_result>`;
+      void send(resumption, []);
+    },
+    [send, status],
+  );
 
   const newConversation = useCallback(() => {
     if (status !== "idle") return;
@@ -258,6 +336,7 @@ export function useAgentChat(
     send,
     stop,
     retry,
+    decide,
     newConversation,
   };
 }

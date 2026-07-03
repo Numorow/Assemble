@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Markdown } from "@/components/agent/markdown";
 import { ToolChip } from "@/components/agent/tool-chip";
+import { ApprovalCard } from "@/components/agent/approval-card";
 import type { AgentStatus, AgentUiMessage } from "@/components/agent/use-agent-chat";
 
 const SUGGESTIONS = [
@@ -21,6 +22,7 @@ export function AgentConversation({
   error,
   onSuggestion,
   onRetry,
+  onDecide,
   variant = "panel",
 }: {
   messages: AgentUiMessage[];
@@ -28,6 +30,7 @@ export function AgentConversation({
   error: string | null;
   onSuggestion: (text: string) => void;
   onRetry: () => void;
+  onDecide: (approvalId: string, approve: boolean) => void;
   variant?: "panel" | "page";
 }) {
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -101,10 +104,17 @@ export function AgentConversation({
                       <Markdown text={seg.text} />
                     </div>
                   ) : null
-                ) : (
+                ) : seg.kind === "tool" ? (
                   <div key={si}>
                     <ToolChip chip={seg.chip} />
                   </div>
+                ) : (
+                  <ApprovalCard
+                    key={si}
+                    approval={seg.approval}
+                    disabled={status !== "idle"}
+                    onDecide={onDecide}
+                  />
                 ),
               )}
             </div>

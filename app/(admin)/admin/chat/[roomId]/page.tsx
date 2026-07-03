@@ -2,7 +2,12 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getSessionUser } from "@/lib/auth";
-import { getRoom, listMessages, agentIsRoomMember } from "@/lib/queries/chat";
+import {
+  getRoom,
+  listMessages,
+  agentIsRoomMember,
+  getAgentProfileId,
+} from "@/lib/queries/chat";
 import { ROOM_TYPE_LABEL } from "@/lib/constants/chat";
 import { ChatRoom } from "@/components/chat/chat-room";
 import { AgentRoomToggle } from "@/components/agent/agent-room-toggle";
@@ -14,10 +19,11 @@ export default async function AdminChatRoomPage({
 }) {
   const room = await getRoom(params.roomId);
   if (!room) notFound();
-  const [messages, user, agentInRoom] = await Promise.all([
+  const [messages, user, agentInRoom, agentProfileId] = await Promise.all([
     listMessages(params.roomId),
     getSessionUser(),
     agentIsRoomMember(params.roomId),
+    getAgentProfileId(),
   ]);
   const canToggleAgent = (user?.roles ?? []).some(
     (r) => r === "super_admin" || r === "admin",
@@ -48,6 +54,8 @@ export default async function AdminChatRoomPage({
           roomId={room.id}
           initialMessages={messages}
           canPost={!room.is_archived}
+          agentInRoom={agentInRoom}
+          agentProfileId={agentProfileId}
         />
       </div>
     </div>

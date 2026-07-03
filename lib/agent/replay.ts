@@ -1,9 +1,14 @@
 import "server-only";
 import { loadConversationMessages } from "@/lib/agent/conversations";
+import {
+  APPROVAL_GATED,
+  listApprovalsByToolUse,
+} from "@/lib/agent/approvals";
 import { TOOL_LABELS } from "@/lib/agent/tools/defs";
-import type {
-  AgentUiMessage,
-  AssistantSegment,
+import {
+  HIDDEN_MESSAGE_PREFIX,
+  type AgentUiMessage,
+  type AssistantSegment,
 } from "@/components/agent/use-agent-chat";
 
 type AnyBlock = {
@@ -24,7 +29,10 @@ type AnyBlock = {
 export async function replayConversation(
   conversationId: string,
 ): Promise<AgentUiMessage[]> {
-  const raw = await loadConversationMessages(conversationId);
+  const [raw, approvals] = await Promise.all([
+    loadConversationMessages(conversationId),
+    listApprovalsByToolUse(conversationId),
+  ]);
 
   // First pass: resolve every tool_result's is_error by tool_use_id.
   const resultOk = new Map<string, boolean>();
@@ -58,7 +66,17 @@ export async function replayConversation(
       const texts = blocks
         .filter((b) => b.type === "text" && b.text)
         .map((b) => b.text!)
-        .filter((t) => !t.startsWith("<context>"));
+        .filter(
+          (t) =>
+            !t.startsWith("<context>") && !t.startsWith(HIDDEN_MESSAGE_PREFIX),
+        );
+      // Purely hidden turns (approval resumptions) render nothing.
+      if (
+        texts.length === 0 &&
+        !blocks.some((b) => b.type === "document" || b.type === "image")
+      ) {
+        continue;
+      }
       const attachments = blocks.filter(
         (b) => b.type === "document" || b.type === "image",
       ).length;
@@ -83,6 +101,23 @@ export async function replayConversation(
           segments.push({ kind: "text", text: block.text });
         }
       } else if (block.type === "tool_use" && block.id && block.name) {
+        const approval = APPROVAL_GATED.has(block.name)
+          ? approvals.get(block.id)
+          : undefined;
+        if (approval) {
+          segments.push({
+            kind: "approval",
+            approval: {
+              approvalId: approval.id,
+              toolUseId: approval.tool_use_id,
+              name: approval.tool_name,
+              input: approval.input,
+              status: approval.status,
+              summary: approval.result?.summary,
+            },
+          });
+          continue;
+        }
         const ok = resultOk.get(block.id);
         segments.push({
           kind: "tool",

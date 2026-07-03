@@ -42,6 +42,7 @@ export function AgentPageClient({
         error={chat.error}
         onSuggestion={(s) => void chat.send(s, [])}
         onRetry={chat.retry}
+        onDecide={(id, approve) => void chat.decide(id, approve)}
         variant="panel"
       />
       <AgentComposer
