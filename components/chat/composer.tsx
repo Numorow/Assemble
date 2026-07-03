@@ -19,6 +19,18 @@ export function Composer({ roomId }: { roomId: string }) {
       if (res.error) {
         toast.error(res.error);
         setText(body);
+        return;
+      }
+      // Summon Kyro: fire-and-forget — the route re-verifies membership and
+      // settings server-side, and the reply arrives through realtime like any
+      // other message. keepalive lets it survive an immediate tab close.
+      if (/@kyro(n)?\b/i.test(body)) {
+        void fetch("/api/agent/mention", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ roomId }),
+          keepalive: true,
+        }).catch(() => {});
       }
     });
   }

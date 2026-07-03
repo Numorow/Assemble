@@ -11,6 +11,7 @@ import { AdminHeaderNav, AdminDashboardLink } from "@/components/admin/header-na
 import { UserMenu } from "@/components/admin/user-menu";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
+import { AgentMount } from "@/components/agent/agent-mount";
 import { Logo } from "@/components/brand/logo";
 import { KyronLogo } from "@/components/brand/kyron-logo";
 
@@ -69,6 +70,7 @@ export default async function AdminLayout({
         <InstallPrompt variant="admin" />
         {children}
       </main>
+      <AgentMount />
     </div>
   );
 }

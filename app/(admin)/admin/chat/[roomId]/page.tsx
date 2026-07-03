@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { notFound } from "next/navigation";
-import { getRoom, listMessages } from "@/lib/queries/chat";
+import { getSessionUser } from "@/lib/auth";
+import { getRoom, listMessages, agentIsRoomMember } from "@/lib/queries/chat";
 import { ROOM_TYPE_LABEL } from "@/lib/constants/chat";
 import { ChatRoom } from "@/components/chat/chat-room";
+import { AgentRoomToggle } from "@/components/agent/agent-room-toggle";
 
 export default async function AdminChatRoomPage({
   params,
@@ -12,7 +14,14 @@ export default async function AdminChatRoomPage({
 }) {
   const room = await getRoom(params.roomId);
   if (!room) notFound();
-  const messages = await listMessages(params.roomId);
+  const [messages, user, agentInRoom] = await Promise.all([
+    listMessages(params.roomId),
+    getSessionUser(),
+    agentIsRoomMember(params.roomId),
+  ]);
+  const canToggleAgent = (user?.roles ?? []).some(
+    (r) => r === "super_admin" || r === "admin",
+  );
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -24,10 +33,15 @@ export default async function AdminChatRoomPage({
           </Link>
           <span className="font-semibold">{room.name}</span>
         </div>
-        <span className="text-xs text-muted-foreground">
-          {ROOM_TYPE_LABEL[room.type]}
-          {room.is_archived ? " · Archived" : ""}
-        </span>
+        <div className="flex items-center gap-3">
+          {canToggleAgent && !room.is_archived && (
+            <AgentRoomToggle roomId={room.id} initialEnabled={agentInRoom} />
+          )}
+          <span className="text-xs text-muted-foreground">
+            {ROOM_TYPE_LABEL[room.type]}
+            {room.is_archived ? " · Archived" : ""}
+          </span>
+        </div>
       </div>
       <div className="min-h-0 flex-1">
         <ChatRoom

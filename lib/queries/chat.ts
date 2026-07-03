@@ -118,6 +118,15 @@ export async function getRoom(roomId: string): Promise<ChatRoomInfo | null> {
   return (data as ChatRoomInfo | null) ?? null;
 }
 
+/** Whether Kyro (the agent bot) is an active member of this room. */
+export async function agentIsRoomMember(roomId: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("agent_is_room_member", {
+    p_room_id: roomId,
+  });
+  return data === true;
+}
+
 export async function listMessages(
   roomId: string,
   limit = 80,

@@ -1,0 +1,98 @@
+/* Kyro's animated character. States are driven by [data-state] on .character:
+   idle (slow bob + periodic blink) · thinking (squint + orbiting dots) ·
+   working (quick pulse, faster orbit) · success (happy-arc eyes + hop).
+   All motion is disabled under prefers-reduced-motion. */
+
+.character {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.body {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.22));
+  transform-origin: 50% 62%;
+  animation: bob 3.4s ease-in-out infinite;
+}
+
+.eyes .eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 4.6s infinite;
+}
+
+.happyEyes {
+  opacity: 0;
+}
+
+.orbit {
+  position: absolute;
+  inset: -7px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  animation: spin 1.7s linear infinite;
+  pointer-events: none;
+}
+
+.dot {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: hsl(51 100% 47%);
+  box-shadow: 0 0 6px hsl(51 100% 50% / 0.85);
+}
+.dot:nth-child(1) { top: 0; left: 50%; margin-left: -3px; }
+.dot:nth-child(2) { bottom: 6%; left: 10%; }
+.dot:nth-child(3) { bottom: 6%; right: 10%; }
+
+.character[data-state="thinking"] .orbit { opacity: 1; }
+.character[data-state="thinking"] .eyes .eye {
+  animation: none;
+  transform: scaleY(0.35);
+}
+.character[data-state="thinking"] .body { animation-duration: 2.2s; }
+
+.character[data-state="working"] .orbit { opacity: 1; animation-duration: 0.9s; }
+.character[data-state="working"] .body { animation: pulse 0.9s ease-in-out infinite; }
+
+.character[data-state="success"] .eyes { opacity: 0; }
+.character[data-state="success"] .happyEyes { opacity: 1; }
+.character[data-state="success"] .body { animation: hop 0.55s ease-out; }
+
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes blink {
+  0%, 91%, 100% { transform: scaleY(1); }
+  94%, 96% { transform: scaleY(0.12); }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07) rotate(-1.5deg); }
+}
+
+@keyframes hop {
+  0% { transform: translateY(0); }
+  40% { transform: translateY(-7px); }
+  100% { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .body,
+  .eyes .eye,
+  .orbit {
+    animation: none !important;
+    transition: none !important;
+  }
+}

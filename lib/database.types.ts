@@ -14,6 +14,70 @@ export type Database = {
   }
   public: {
     Tables: {
+      agent_conversations: {
+        Row: {
+          created_at: string
+          id: string
+          title: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          title?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          title?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_conversations_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agent_messages: {
+        Row: {
+          content: Json
+          conversation_id: string
+          created_at: string
+          id: string
+          role: string
+        }
+        Insert: {
+          content: Json
+          conversation_id: string
+          created_at?: string
+          id?: string
+          role: string
+        }
+        Update: {
+          content?: Json
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          role?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "agent_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       app_settings: {
         Row: {
           key: string
@@ -1396,6 +1460,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      agent_is_enabled: { Args: never; Returns: boolean }
+      agent_is_room_member: { Args: { p_room_id: string }; Returns: boolean }
+      agent_profile_id: { Args: never; Returns: string }
       clock_action: {
         Args: {
           p_action: string
@@ -1495,6 +1562,10 @@ export type Database = {
       is_room_member: { Args: { room_id: string }; Returns: boolean }
       is_site_lead_of: { Args: { event_id: string }; Returns: boolean }
       is_super_admin: { Args: never; Returns: boolean }
+      post_agent_message: {
+        Args: { p_body: string; p_room_id: string }
+        Returns: string
+      }
       respond_to_shift: {
         Args: { p_accept: boolean; p_shift_id: string }
         Returns: {
@@ -1522,6 +1593,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      set_agent_chat_membership: {
+        Args: { p_enabled: boolean; p_room_id: string }
+        Returns: undefined
       }
     }
     Enums: {
