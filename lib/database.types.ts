@@ -490,6 +490,7 @@ export type Database = {
           charge_rate_public_holiday: number | null
           charge_rate_saturday: number | null
           charge_rate_sunday: number | null
+          color: string | null
           created_at: string
           description: string | null
           id: string
@@ -506,6 +507,7 @@ export type Database = {
           charge_rate_public_holiday?: number | null
           charge_rate_saturday?: number | null
           charge_rate_sunday?: number | null
+          color?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -522,6 +524,7 @@ export type Database = {
           charge_rate_public_holiday?: number | null
           charge_rate_saturday?: number | null
           charge_rate_sunday?: number | null
+          color?: string | null
           created_at?: string
           description?: string | null
           id?: string
@@ -939,6 +942,13 @@ export type Database = {
           verified?: boolean
         }
         Relationships: [
+          {
+            foreignKeyName: "licences_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "licences_employee_id_fkey"
             columns: ["employee_id"]
@@ -1713,6 +1723,10 @@ export type Database = {
         }
       }
       current_employee_id: { Args: never; Returns: string }
+      detach_user_for_deletion: {
+        Args: { p_employee_id: string }
+        Returns: string
+      }
       get_or_create_pay_period: {
         Args: { p_day: string }
         Returns: {

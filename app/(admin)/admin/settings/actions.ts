@@ -4,8 +4,16 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionUser } from "@/lib/auth";
+import { isRoleColor } from "@/lib/constants/role-colors";
 
 type ActionResult<T = unknown> = { ok?: boolean; error?: string } & T;
+
+// A colour is either null (cleared) or one of our palette hexes.
+const roleColor = z
+  .string()
+  .nullable()
+  .optional()
+  .refine((v) => v == null || isRoleColor(v), "Invalid colour");
 
 // Managing the org's shift-role taxonomy is admin-only (stricter than the
 // broad admin-console gate, which also lets schedulers/managers in).
@@ -18,11 +26,13 @@ async function requireRoleManager() {
 const createRoleSchema = z.object({
   name: z.string().trim().min(1).max(100),
   description: z.string().trim().max(500).optional(),
+  color: roleColor,
 });
 
 export async function createRole(input: {
   name: string;
   description?: string;
+  color?: string | null;
 }): Promise<ActionResult> {
   if (!(await requireRoleManager())) return { error: "Not authorised" };
   const parsed = createRoleSchema.safeParse(input);
@@ -31,31 +41,35 @@ export async function createRole(input: {
   const { error } = await supabase.from("classifications").insert({
     name: parsed.data.name,
     description: parsed.data.description || null,
+    color: parsed.data.color ?? null,
     active: true,
   });
   if (error) return { error: error.message };
   revalidatePath("/admin/settings");
+  revalidatePath("/admin/schedule");
   return { ok: true };
 }
 
 const updateRoleSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   description: z.string().trim().max(500).nullable().optional(),
+  color: roleColor,
 });
 
 export async function updateRole(
   id: string,
-  input: { name?: string; description?: string | null },
+  input: { name?: string; description?: string | null; color?: string | null },
 ): Promise<ActionResult> {
   if (!(await requireRoleManager())) return { error: "Not authorised" };
   if (!z.string().uuid().safeParse(id).success) return { error: "Invalid role" };
   const parsed = updateRoleSchema.safeParse(input);
   if (!parsed.success) return { error: "Name is required" };
 
-  const patch: { name?: string; description?: string | null } = {};
+  const patch: { name?: string; description?: string | null; color?: string | null } = {};
   if (parsed.data.name !== undefined) patch.name = parsed.data.name;
   if (parsed.data.description !== undefined)
     patch.description = parsed.data.description || null;
+  if (parsed.data.color !== undefined) patch.color = parsed.data.color ?? null;
   if (!Object.keys(patch).length) return { ok: true };
 
   const supabase = await createClient();
@@ -65,6 +79,7 @@ export async function updateRole(
     .eq("id", id);
   if (error) return { error: error.message };
   revalidatePath("/admin/settings");
+  revalidatePath("/admin/schedule");
   return { ok: true };
 }
 

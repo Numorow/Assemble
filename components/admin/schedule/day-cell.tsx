@@ -39,7 +39,7 @@ export function DayCell({
       ref={setNodeRef}
       title={unavailability?.tooltip}
       className={cn(
-        "group/cell relative min-h-[3.5rem] min-w-0 border-b border-r p-1",
+        "group/cell relative min-h-[3.5rem] min-w-0 border-b border-r px-0.5 py-1",
         isWeekend && "bg-muted/30",
         isHoliday && "bg-warning/5",
         isToday && "bg-accent/40",

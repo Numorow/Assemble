@@ -11,6 +11,7 @@ export type RoleRow = {
   name: string;
   description: string | null;
   active: boolean;
+  color: string | null;
 } & RoleRates;
 
 /** Every role, active and inactive, for the Settings management screen. */
@@ -18,7 +19,7 @@ export async function listRoles(): Promise<RoleRow[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("classifications")
-    .select(`id, name, description, active, ${RATE_COLUMNS}`)
+    .select(`id, name, description, active, color, ${RATE_COLUMNS}`)
     .order("name");
   return (data ?? []) as RoleRow[];
 }

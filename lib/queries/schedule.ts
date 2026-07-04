@@ -26,14 +26,14 @@ export type ScheduleShift = {
       avatar_url: string | null;
     } | null;
   } | null;
-  classification: { id: string; name: string } | null;
+  classification: { id: string; name: string; color: string | null } | null;
 };
 
 const SHIFT_SELECT =
   "id, event_id, assigned_employee_id, classification_id, start_at, end_at, break_minutes, location, report_to, notes, published_at, confirm_status, clock_status, locked, is_unscheduled, " +
   "event:events!shifts_event_id_fkey(id, name, status), " +
   "employee:employees!shifts_assigned_employee_id_fkey(id, profile:profiles(full_name, preferred_name, avatar_url)), " +
-  "classification:classifications!shifts_classification_id_fkey(id, name)";
+  "classification:classifications!shifts_classification_id_fkey(id, name, color)";
 
 export async function listShiftsInRange(
   startISO: string,

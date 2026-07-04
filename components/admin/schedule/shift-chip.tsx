@@ -33,65 +33,81 @@ export function ShiftChip({
     : undefined;
 
   const glow = getShiftGlow(shift);
+  // Role is the priority label; fall back to the event / unscheduled marker.
+  const roleLabel =
+    shift.classification?.name ??
+    (shift.is_unscheduled ? "Unscheduled" : shift.event?.name ?? "—");
+  const footerColor = shift.classification?.color ?? null;
+  const hasWarn = warnSeverity === "block" || warnSeverity === "warn";
+  const hasClock = shift.clock_status !== "not_started";
+
+  const title = [
+    `${formatAwstTime(shift.start_at)}–${formatAwstTime(shift.end_at)}`,
+    shift.event?.name ?? (shift.is_unscheduled ? "Unscheduled" : null),
+    shift.classification?.name,
+    shift.locked ? "Locked" : null,
+    hasClock ? CLOCK_STATUS_LABELS[shift.clock_status] : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <div className="group relative">
       <button
         ref={setNodeRef}
-        style={style}
+        style={{ fontSize: "clamp(9px, 0.75vw, 11px)", ...style }}
         type="button"
         onClick={onOpen}
+        title={title}
         {...(draggable ? listeners : {})}
         {...attributes}
         className={cn(
-          "flex w-full min-w-0 flex-col gap-0.5 rounded-md border bg-card px-1.5 py-1 text-left text-[11px] leading-tight transition-colors hover:border-foreground/30",
+          "relative flex w-full min-w-0 flex-col overflow-hidden rounded-md border bg-card text-left leading-tight transition-colors hover:border-foreground/30",
           draggable && "cursor-grab active:cursor-grabbing",
           isDragging && "opacity-50",
           shift.confirm_status === "cancelled" && "opacity-50 line-through",
           glow && SHIFT_GLOW_CLASSES[glow],
         )}
       >
-        <div className="flex min-w-0 items-center gap-1">
-          {warnSeverity === "block" || warnSeverity === "warn" ? (
-            <span
-              className={cn(
-                "h-1.5 w-1.5 shrink-0 rounded-full",
-                warnSeverity === "block" ? "bg-destructive" : "bg-warning",
-              )}
-            />
-          ) : null}
-          <span className="truncate font-medium">
-            {formatAwstTime(shift.start_at)}–{formatAwstTime(shift.end_at)}
-          </span>
-          <span className="ml-auto flex shrink-0 items-center gap-1">
-            {shift.clock_status !== "not_started" && (
+        {/* Status cluster — corner, so it never steals width from the content */}
+        {(hasWarn || hasClock || shift.locked) && (
+          <span className="absolute right-0.5 top-0.5 z-10 flex items-center gap-0.5">
+            {hasWarn && (
               <span
-                title={`Clock: ${CLOCK_STATUS_LABELS[shift.clock_status]}`}
                 className={cn(
                   "h-1.5 w-1.5 rounded-full",
-                  CLOCK_STATUS_DOT[shift.clock_status],
+                  warnSeverity === "block" ? "bg-destructive" : "bg-warning",
                 )}
               />
             )}
-            {shift.locked && (
-              <Lock className="h-2.5 w-2.5 text-muted-foreground" />
+            {hasClock && (
+              <span
+                className={cn("h-1.5 w-1.5 rounded-full", CLOCK_STATUS_DOT[shift.clock_status])}
+              />
             )}
+            {shift.locked && <Lock className="h-2.5 w-2.5 text-muted-foreground" />}
           </span>
-        </div>
-        <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
-          {shift.is_unscheduled && (
-            <span className="shrink-0 rounded-sm bg-warning/15 px-1 text-[9px] font-medium leading-3 text-warning">
-              Unscheduled
-            </span>
-          )}
-          <span className="truncate">
-            {shift.event?.name ?? (shift.is_unscheduled ? "General work" : "—")}
+        )}
+
+        {/* Body: stacked times + prioritized role */}
+        <span className="flex min-w-0 flex-col gap-0.5 px-1 py-1">
+          <span className="font-semibold tabular-nums">
+            {formatAwstTime(shift.start_at)}
+          </span>
+          <span className="tabular-nums text-muted-foreground">
+            {formatAwstTime(shift.end_at)}
+          </span>
+          <span className="truncate font-medium text-muted-foreground/90">
+            {roleLabel}
           </span>
         </span>
-        {shift.classification && (
-          <span className="truncate text-muted-foreground/80">
-            {shift.classification.name}
-          </span>
+
+        {/* Role colour footer bar */}
+        {footerColor && (
+          <span
+            className="h-1.5 w-full shrink-0"
+            style={{ backgroundColor: footerColor }}
+          />
         )}
       </button>
 
@@ -105,7 +121,7 @@ export function ShiftChip({
           }}
           title="Delete shift"
           aria-label="Delete shift"
-          className="absolute bottom-0.5 right-0.5 z-10 hidden h-5 w-5 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-sm hover:border-destructive hover:bg-destructive hover:text-destructive-foreground group-hover:flex"
+          className="absolute right-0.5 top-0.5 z-20 hidden h-5 w-5 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-sm hover:border-destructive hover:bg-destructive hover:text-destructive-foreground group-hover:flex"
         >
           <Trash2 className="h-2.5 w-2.5" />
         </button>

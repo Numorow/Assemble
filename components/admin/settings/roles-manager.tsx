@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { DollarSign, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { DollarSign, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,7 +32,50 @@ import {
   updateRoleRates,
 } from "@/app/(admin)/admin/settings/actions";
 import type { RoleRow } from "@/lib/queries/settings";
+import { ROLE_COLORS } from "@/lib/constants/role-colors";
 import { RatesDialog } from "@/components/admin/settings/rates-dialog";
+
+/** Swatch grid for choosing (or clearing) a role's schedule colour. */
+function ColorPicker({
+  value,
+  onChange,
+  disabled,
+}: {
+  value: string | null;
+  onChange: (v: string | null) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => onChange(null)}
+        title="No colour"
+        className={cn(
+          "grid h-6 w-6 place-items-center rounded-full border text-muted-foreground",
+          value == null ? "ring-2 ring-ring ring-offset-1" : "",
+        )}
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+      {ROLE_COLORS.map((c) => (
+        <button
+          key={c.value}
+          type="button"
+          disabled={disabled}
+          onClick={() => onChange(c.value)}
+          title={c.name}
+          style={{ backgroundColor: c.value }}
+          className={cn(
+            "h-6 w-6 rounded-full border border-black/10",
+            value === c.value ? "ring-2 ring-ring ring-offset-1" : "",
+          )}
+        />
+      ))}
+    </div>
+  );
+}
 
 export function RolesManager({
   roles,
@@ -129,7 +172,16 @@ export function RolesManager({
             {roles.length ? (
               roles.map((r) => (
                 <TableRow key={r.id}>
-                  <TableCell className="font-medium">{r.name}</TableCell>
+                  <TableCell className="font-medium">
+                    <span className="flex items-center gap-2">
+                      <span
+                        className="h-3 w-3 shrink-0 rounded-full border border-black/10"
+                        style={{ backgroundColor: r.color ?? "transparent" }}
+                        title={r.color ? "Schedule colour" : "No colour"}
+                      />
+                      {r.name}
+                    </span>
+                  </TableCell>
                   <TableCell className="text-muted-foreground">
                     {r.description ?? "—"}
                   </TableCell>
@@ -250,15 +302,21 @@ function EditRoleDialog({
   role: RoleRow | null;
   pending: boolean;
   onClose: () => void;
-  onSave: (patch: { name: string; description: string | null }) => void;
+  onSave: (patch: {
+    name: string;
+    description: string | null;
+    color: string | null;
+  }) => void;
 }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [color, setColor] = useState<string | null>(null);
 
   useEffect(() => {
     if (role) {
       setName(role.name);
       setDescription(role.description ?? "");
+      setColor(role.color);
     }
   }, [role]);
 
@@ -268,7 +326,7 @@ function EditRoleDialog({
         <DialogHeader>
           <DialogTitle>Edit role</DialogTitle>
           <DialogDescription>
-            Rename the role or update its description.
+            Rename the role, update its description, or set its schedule colour.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
@@ -290,6 +348,13 @@ function EditRoleDialog({
               disabled={pending}
             />
           </div>
+          <div className="space-y-2">
+            <Label>Schedule colour</Label>
+            <ColorPicker value={color} onChange={setColor} disabled={pending} />
+            <p className="text-xs text-muted-foreground">
+              Shows as a colour bar on this role&apos;s shift boxes in the schedule.
+            </p>
+          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={pending}>
@@ -297,7 +362,7 @@ function EditRoleDialog({
           </Button>
           <Button
             onClick={() =>
-              onSave({ name, description: description.trim() || null })
+              onSave({ name, description: description.trim() || null, color })
             }
             disabled={pending || !name.trim()}
           >
