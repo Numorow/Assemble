@@ -48,7 +48,12 @@ export type AdminTimesheet = {
     profile: { full_name: string | null; preferred_name: string | null } | null;
   } | null;
   event: { id: string; name: string } | null;
-  shift: { start_at: string; end_at: string; break_minutes: number } | null;
+  shift: {
+    start_at: string;
+    end_at: string;
+    break_minutes: number;
+    is_unscheduled: boolean;
+  } | null;
   clock_entry: { clock_in_at: string | null; clock_out_at: string | null } | null;
 };
 
@@ -56,7 +61,7 @@ const TS_SELECT =
   "id, status, worked_minutes, ordinary_minutes, overtime_minutes, saturday_minutes, sunday_minutes, public_holiday_minutes, toil_minutes, break_minutes, site_lead_confirmed_at, approved_at, exported_at, edit_reason, " +
   "employee:employees!timesheets_employee_id_fkey(id, profile:profiles(full_name, preferred_name)), " +
   "event:events!timesheets_event_id_fkey(id, name), " +
-  "shift:shifts!timesheets_shift_id_fkey(start_at, end_at, break_minutes), " +
+  "shift:shifts!timesheets_shift_id_fkey(start_at, end_at, break_minutes, is_unscheduled), " +
   "clock_entry:clock_entries!timesheets_clock_entry_id_fkey(clock_in_at, clock_out_at)";
 
 export async function listTimesheetsForPeriod(

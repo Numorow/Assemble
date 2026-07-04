@@ -3,7 +3,7 @@ import type { ShiftConfirmStatus, ClockStatus } from "@/lib/constants/shifts";
 
 export type ScheduleShift = {
   id: string;
-  event_id: string;
+  event_id: string | null;
   assigned_employee_id: string | null;
   classification_id: string | null;
   start_at: string;
@@ -16,6 +16,7 @@ export type ScheduleShift = {
   confirm_status: ShiftConfirmStatus;
   clock_status: ClockStatus;
   locked: boolean;
+  is_unscheduled: boolean;
   event: { id: string; name: string; status: string } | null;
   employee: {
     id: string;
@@ -29,7 +30,7 @@ export type ScheduleShift = {
 };
 
 const SHIFT_SELECT =
-  "id, event_id, assigned_employee_id, classification_id, start_at, end_at, break_minutes, location, report_to, notes, published_at, confirm_status, clock_status, locked, " +
+  "id, event_id, assigned_employee_id, classification_id, start_at, end_at, break_minutes, location, report_to, notes, published_at, confirm_status, clock_status, locked, is_unscheduled, " +
   "event:events!shifts_event_id_fkey(id, name, status), " +
   "employee:employees!shifts_assigned_employee_id_fkey(id, profile:profiles(full_name, preferred_name, avatar_url)), " +
   "classification:classifications!shifts_classification_id_fkey(id, name)";
@@ -128,10 +129,12 @@ export async function listScheduleEvents(): Promise<
 }
 
 export type AvailabilityRow = {
+  id: string;
   employee_id: string;
   kind: string;
   start_at: string;
   end_at: string;
+  note: string | null;
 };
 
 export async function listAvailabilityInRange(
@@ -141,7 +144,7 @@ export async function listAvailabilityInRange(
   const supabase = await createClient();
   const { data } = await supabase
     .from("availability")
-    .select("employee_id, kind, start_at, end_at")
+    .select("id, employee_id, kind, start_at, end_at, note")
     .lt("start_at", endISO)
     .gt("end_at", startISO);
   return (data ?? []) as AvailabilityRow[];

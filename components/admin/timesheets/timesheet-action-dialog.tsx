@@ -15,27 +15,41 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { minutesToHm } from "@/lib/time/duration";
-import { adjustTimesheet, rejectTimesheet } from "@/app/(admin)/admin/timesheets/actions";
+import { isoToAwstLocalInput } from "@/lib/time/awst";
+import {
+  adjustTimesheet,
+  amendTimesheet,
+  rejectTimesheet,
+} from "@/app/(admin)/admin/timesheets/actions";
 
 export type ActionTarget = {
   id: string;
   worked_minutes: number;
   break_minutes: number;
   label: string;
+  /** Actual clock times (fall back to the shift's rostered times). */
+  clock_in_at?: string | null;
+  clock_out_at?: string | null;
+  shift_start_at?: string | null;
+  shift_end_at?: string | null;
 };
+
+export type ActionMode = "adjust" | "amend" | "reject";
 
 export function TimesheetActionDialog({
   mode,
   target,
   onClose,
 }: {
-  mode: "adjust" | "reject" | null;
+  mode: ActionMode | null;
   target: ActionTarget | null;
   onClose: () => void;
 }) {
   const open = mode !== null && target !== null;
   const [worked, setWorked] = useState("0");
   const [brk, setBrk] = useState("0");
+  const [clockIn, setClockIn] = useState("");
+  const [clockOut, setClockOut] = useState("");
   const [reason, setReason] = useState("");
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -44,6 +58,10 @@ export function TimesheetActionDialog({
     if (target) {
       setWorked(String(target.worked_minutes));
       setBrk(String(target.break_minutes));
+      const inIso = target.clock_in_at ?? target.shift_start_at;
+      const outIso = target.clock_out_at ?? target.shift_end_at;
+      setClockIn(inIso ? isoToAwstLocalInput(inIso) : "");
+      setClockOut(outIso ? isoToAwstLocalInput(outIso) : "");
       setReason("");
     }
   }, [target]);
@@ -61,12 +79,25 @@ export function TimesheetActionDialog({
               breakMinutes: Number(brk),
               reason,
             })
-          : await rejectTimesheet(target!.id, reason);
+          : mode === "amend"
+            ? await amendTimesheet(target!.id, {
+                clockInLocal: clockIn,
+                clockOutLocal: clockOut,
+                breakMinutes: Number(brk) || 0,
+                reason,
+              })
+            : await rejectTimesheet(target!.id, reason);
       if (res.error) {
         toast.error(res.error);
         return;
       }
-      toast.success(mode === "adjust" ? "Timesheet adjusted" : "Timesheet sent back");
+      toast.success(
+        mode === "adjust"
+          ? "Timesheet adjusted"
+          : mode === "amend"
+            ? "Timesheet amended"
+            : "Timesheet sent back",
+      );
       onClose();
       router.refresh();
     });
@@ -75,8 +106,17 @@ export function TimesheetActionDialog({
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{mode === "adjust" ? "Adjust timesheet" : "Send back timesheet"}</DialogTitle>
-          <DialogDescription>{target?.label}</DialogDescription>
+          <DialogTitle>
+            {mode === "adjust"
+              ? "Adjust timesheet"
+              : mode === "amend"
+                ? "Amend times"
+                : "Send back timesheet"}
+          </DialogTitle>
+          <DialogDescription>
+            {target?.label}
+            {mode === "amend" ? " · times are AWST" : ""}
+          </DialogDescription>
         </DialogHeader>
 
         {mode === "adjust" && (
@@ -105,6 +145,41 @@ export function TimesheetActionDialog({
           </div>
         )}
 
+        {mode === "amend" && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="ts-in">Clock in</Label>
+                <Input
+                  id="ts-in"
+                  type="datetime-local"
+                  value={clockIn}
+                  onChange={(e) => setClockIn(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ts-out">Clock out</Label>
+                <Input
+                  id="ts-out"
+                  type="datetime-local"
+                  value={clockOut}
+                  onChange={(e) => setClockOut(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="ts-break2">Break (minutes)</Label>
+              <Input
+                id="ts-break2"
+                type="number"
+                min={0}
+                value={brk}
+                onChange={(e) => setBrk(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
+
         <div className="space-y-1.5">
           <Label htmlFor="ts-reason">Reason</Label>
           <Input
@@ -124,7 +199,11 @@ export function TimesheetActionDialog({
             disabled={pending}
             variant={mode === "reject" ? "destructive" : "default"}
           >
-            {mode === "adjust" ? "Save adjustment" : "Send back"}
+            {mode === "adjust"
+              ? "Save adjustment"
+              : mode === "amend"
+                ? "Save times"
+                : "Send back"}
           </Button>
         </DialogFooter>
       </DialogContent>

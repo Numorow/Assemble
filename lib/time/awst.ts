@@ -38,6 +38,13 @@ export function awstDateTimeToUtc(dayKey: string, hh: number, mm: number): strin
   return new Date(Date.UTC(y, m - 1, d, hh, mm) - AWST_OFFSET_MIN * MS).toISOString();
 }
 
+/** Shift a "YYYY-MM-DD" day key by whole days. */
+export function addDaysToDayKey(dayKey: string, deltaDays: number): string {
+  const [y, m, d] = dayKey.split("-").map(Number);
+  const shifted = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  return `${shifted.getUTCFullYear()}-${pad(shifted.getUTCMonth() + 1)}-${pad(shifted.getUTCDate())}`;
+}
+
 /** Whole-day difference (toKey − fromKey). */
 export function dayDelta(fromKey: string, toKey: string): number {
   const [fy, fm, fd] = fromKey.split("-").map(Number);

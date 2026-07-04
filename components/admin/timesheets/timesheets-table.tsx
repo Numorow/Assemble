@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { MoreHorizontal, Check, Search } from "lucide-react";
+import { MoreHorizontal, Check, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import {
   Table,
@@ -30,8 +30,10 @@ import {
 import { TimesheetStatusBadge } from "./timesheet-status-badge";
 import {
   TimesheetActionDialog,
+  type ActionMode,
   type ActionTarget,
 } from "./timesheet-action-dialog";
+import { AddTimesheetDialog } from "./add-timesheet-dialog";
 import { formatAwstDate, formatAwstTime } from "@/lib/time/awst";
 import { minutesToHm } from "@/lib/time/duration";
 import { PAY_CATEGORY_SHORT, type PayCategory } from "@/lib/constants/payroll";
@@ -58,20 +60,39 @@ const BUCKETS: { key: PayCategory; col: keyof AdminTimesheet }[] = [
 export function TimesheetsTable({
   timesheets,
   canManage,
+  canEdit,
   locked,
+  employees,
+  events,
 }: {
   timesheets: AdminTimesheet[];
   canManage: boolean;
+  /** Managers + schedulers: manual entry and time amendments. */
+  canEdit: boolean;
   locked: boolean;
+  employees: { id: string; name: string }[];
+  events: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | TimesheetStatus>("all");
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [dialog, setDialog] = useState<{ mode: "adjust" | "reject"; target: ActionTarget } | null>(
+  const [addOpen, setAddOpen] = useState(false);
+  const [dialog, setDialog] = useState<{ mode: ActionMode; target: ActionTarget } | null>(
     null,
   );
+
+  const toTarget = (t: AdminTimesheet): ActionTarget => ({
+    id: t.id,
+    worked_minutes: t.worked_minutes,
+    break_minutes: t.break_minutes,
+    label: `${crewName(t)} · ${t.event?.name ?? (t.shift?.is_unscheduled ? "Unscheduled" : "")}`,
+    clock_in_at: t.clock_entry?.clock_in_at ?? null,
+    clock_out_at: t.clock_entry?.clock_out_at ?? null,
+    shift_start_at: t.shift?.start_at ?? null,
+    shift_end_at: t.shift?.end_at ?? null,
+  });
 
   const statuses = useMemo(
     () => Array.from(new Set(timesheets.map((t) => t.status))),
@@ -155,6 +176,11 @@ export function TimesheetsTable({
             <Check className="mr-1.5 h-4 w-4" /> Approve {selected.size}
           </Button>
         )}
+        {canEdit && !locked && (
+          <Button size="sm" variant="outline" onClick={() => setAddOpen(true)}>
+            <Plus className="mr-1.5 h-4 w-4" /> Add timesheet
+          </Button>
+        )}
       </div>
 
       <div className="overflow-x-auto rounded-lg border">
@@ -209,7 +235,16 @@ export function TimesheetsTable({
                     </TableCell>
                   )}
                   <TableCell className="font-medium">{crewName(t)}</TableCell>
-                  <TableCell className="text-sm">{t.event?.name ?? "—"}</TableCell>
+                  <TableCell className="text-sm">
+                    <span className="flex items-center gap-1.5">
+                      <span>{t.event?.name ?? "—"}</span>
+                      {t.shift?.is_unscheduled && (
+                        <span className="shrink-0 rounded bg-warning/15 px-1.5 py-0.5 text-[10px] font-medium text-warning">
+                          Unscheduled
+                        </span>
+                      )}
+                    </span>
+                  </TableCell>
                   <TableCell className="whitespace-nowrap text-sm">
                     {t.shift ? formatAwstDate(t.shift.start_at) : "—"}
                   </TableCell>
@@ -246,7 +281,7 @@ export function TimesheetsTable({
                     <TimesheetStatusBadge status={t.status} />
                   </TableCell>
                   <TableCell>
-                    {(canManage || !t.site_lead_confirmed_at) && !final && (
+                    {(canManage || canEdit || !t.site_lead_confirmed_at) && !final && (
                       <DropdownMenu>
                         <DropdownMenuTrigger className="rounded p-1 hover:bg-muted">
                           <MoreHorizontal className="h-4 w-4" />
@@ -257,19 +292,20 @@ export function TimesheetsTable({
                               Confirm
                             </DropdownMenuItem>
                           )}
+                          {canEdit && (
+                            <DropdownMenuItem
+                              onClick={() =>
+                                setDialog({ mode: "amend", target: toTarget(t) })
+                              }
+                            >
+                              Amend times…
+                            </DropdownMenuItem>
+                          )}
                           {canManage && (
                             <>
                               <DropdownMenuItem
                                 onClick={() =>
-                                  setDialog({
-                                    mode: "adjust",
-                                    target: {
-                                      id: t.id,
-                                      worked_minutes: t.worked_minutes,
-                                      break_minutes: t.break_minutes,
-                                      label: `${crewName(t)} · ${t.event?.name ?? ""}`,
-                                    },
-                                  })
+                                  setDialog({ mode: "adjust", target: toTarget(t) })
                                 }
                               >
                                 Adjust…
@@ -277,15 +313,7 @@ export function TimesheetsTable({
                               <DropdownMenuItem
                                 className="text-destructive"
                                 onClick={() =>
-                                  setDialog({
-                                    mode: "reject",
-                                    target: {
-                                      id: t.id,
-                                      worked_minutes: t.worked_minutes,
-                                      break_minutes: t.break_minutes,
-                                      label: `${crewName(t)} · ${t.event?.name ?? ""}`,
-                                    },
-                                  })
+                                  setDialog({ mode: "reject", target: toTarget(t) })
                                 }
                               >
                                 Send back…
@@ -307,6 +335,12 @@ export function TimesheetsTable({
         mode={dialog?.mode ?? null}
         target={dialog?.target ?? null}
         onClose={() => setDialog(null)}
+      />
+      <AddTimesheetDialog
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        employees={employees}
+        events={events}
       />
     </div>
   );

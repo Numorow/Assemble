@@ -78,8 +78,15 @@ export function ShiftChip({
             )}
           </span>
         </div>
-        <span className="truncate text-muted-foreground">
-          {shift.event?.name ?? "—"}
+        <span className="flex min-w-0 items-center gap-1 text-muted-foreground">
+          {shift.is_unscheduled && (
+            <span className="shrink-0 rounded-sm bg-warning/15 px-1 text-[9px] font-medium leading-3 text-warning">
+              Unscheduled
+            </span>
+          )}
+          <span className="truncate">
+            {shift.event?.name ?? (shift.is_unscheduled ? "General work" : "—")}
+          </span>
         </span>
         {shift.classification && (
           <span className="truncate text-muted-foreground/80">

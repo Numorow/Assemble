@@ -1,9 +1,19 @@
 import Link from "next/link";
-import { CalendarDays, MessageSquare, ChevronRight, UserCog } from "lucide-react";
+import {
+  CalendarDays,
+  FileText,
+  IdCard,
+  MessageSquare,
+  ChevronRight,
+  UserCog,
+} from "lucide-react";
 import { getSessionUser, displayName } from "@/lib/auth";
 import {
   listMyShifts,
   listMyAvailability,
+  listMyDocuments,
+  listMyLicences,
+  listClockableEvents,
   getMyEmployee,
 } from "@/lib/queries/employee";
 import { listMyRooms } from "@/lib/queries/chat";
@@ -22,6 +32,7 @@ import {
 import { ShiftCard } from "@/components/employee/shift-card";
 import { ShiftResponse } from "@/components/employee/shift-response";
 import { ClockControls } from "@/components/employee/clock-controls";
+import { UnscheduledClockIn } from "@/components/employee/unscheduled-clock-in";
 
 export const metadata = { title: "Home" };
 
@@ -45,15 +56,32 @@ export default async function EmployeeHomePage() {
   }
 
   const nowIso = new Date().toISOString();
-  const [all, rooms, availability, employee] = await Promise.all([
-    listMyShifts(user.employeeId),
-    listMyRooms(user.id),
-    listMyAvailability(user.employeeId),
-    getMyEmployee(user.employeeId),
-  ]);
+  const [all, rooms, availability, documents, licences, clockableEvents, employee] =
+    await Promise.all([
+      listMyShifts(user.employeeId),
+      listMyRooms(user.id),
+      listMyAvailability(user.employeeId),
+      listMyDocuments(user.employeeId),
+      listMyLicences(user.employeeId),
+      listClockableEvents(),
+      getMyEmployee(user.employeeId),
+    ]);
 
   const upcoming = all.filter((s) => !isPastShift(s, nowIso));
-  const today = upcoming.filter((s) => isSameAwstDay(s.start_at, nowIso));
+  // Today includes anything still running (clocked in / on break) plus
+  // unscheduled shifts already worked today, so the clocked-out summary
+  // doesn't vanish the moment an unscheduled end_at snaps to the clock-out.
+  const today = all.filter(
+    (s) =>
+      isSameAwstDay(s.start_at, nowIso) &&
+      (!isPastShift(s, nowIso) ||
+        s.clock_status === "clocked_in" ||
+        s.clock_status === "on_break" ||
+        (s.is_unscheduled && s.clock_status === "clocked_out")),
+  );
+  const hasActiveClock = all.some(
+    (s) => s.clock_status === "clocked_in" || s.clock_status === "on_break",
+  );
   const todayIds = new Set(today.map((s) => s.id));
   const pending = upcoming.filter(
     (s) => isActionableConfirm(s.confirm_status) && !todayIds.has(s.id),
@@ -64,9 +92,14 @@ export default async function EmployeeHomePage() {
     .slice(0, 3);
 
   const unreadRooms = rooms.filter((r) => r.hasUnread).length;
+  // Onboarding nudges — muted once an admin marks onboarding complete.
+  const onboarding = !employee?.onboarding_complete;
   const needsEmergency =
-    !employee?.emergency_contact_name || !employee?.emergency_contact_phone;
-  const needsAvailability = availability.length === 0;
+    onboarding &&
+    (!employee?.emergency_contact_name || !employee?.emergency_contact_phone);
+  const needsAvailability = onboarding && availability.length === 0;
+  const needsDocuments = onboarding && documents.length === 0;
+  const needsLicences = onboarding && licences.length === 0;
 
   return (
     <div className="space-y-4 py-3">
@@ -80,44 +113,50 @@ export default async function EmployeeHomePage() {
         <h2 className="text-sm font-semibold">Today&apos;s shift</h2>
         {today.length === 0 ? (
           <Card>
-            <CardContent className="p-4 text-center text-sm text-muted-foreground">
-              No shift scheduled today.
+            <CardContent className="space-y-3 p-4 text-center text-sm text-muted-foreground">
+              <p>No shift scheduled today.</p>
+              <UnscheduledClockIn events={clockableEvents} />
             </CardContent>
           </Card>
         ) : (
-          today.map((s) => (
-            <Card key={s.id}>
-              <CardContent className="space-y-3 p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <Link
-                      href={`/app/roster/${s.id}`}
-                      className="truncate font-semibold hover:underline"
-                    >
-                      {s.event?.name ?? "Shift"}
-                    </Link>
-                    <p className="text-sm text-muted-foreground">
-                      {formatAwstTime(s.start_at)} – {formatAwstTime(s.end_at)}
-                      {s.classification ? ` · ${s.classification.name}` : ""}
-                    </p>
+          <>
+            {today.map((s) => (
+              <Card key={s.id}>
+                <CardContent className="space-y-3 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <Link
+                        href={`/app/roster/${s.id}`}
+                        className="truncate font-semibold hover:underline"
+                      >
+                        {s.event?.name ??
+                          (s.is_unscheduled ? "Unscheduled work" : "Shift")}
+                      </Link>
+                      <p className="text-sm text-muted-foreground">
+                        {formatAwstTime(s.start_at)} – {formatAwstTime(s.end_at)}
+                        {s.classification ? ` · ${s.classification.name}` : ""}
+                        {s.is_unscheduled ? " · Unscheduled" : ""}
+                      </p>
+                    </div>
+                    <ClockBadge status={s.clock_status} />
                   </div>
-                  <ClockBadge status={s.clock_status} />
-                </div>
 
-                {isActionableConfirm(s.confirm_status) ? (
-                  <ShiftResponse shiftId={s.id} status={s.confirm_status} />
-                ) : isClockable(s, nowIso) && s.confirm_status !== "declined" ? (
-                  <ClockControls
-                    shiftId={s.id}
-                    clockStatus={s.clock_status}
-                    entry={s.clock_entry}
-                  />
-                ) : (
-                  <ConfirmBadge status={s.confirm_status} />
-                )}
-              </CardContent>
-            </Card>
-          ))
+                  {isActionableConfirm(s.confirm_status) ? (
+                    <ShiftResponse shiftId={s.id} status={s.confirm_status} />
+                  ) : isClockable(s, nowIso) && s.confirm_status !== "declined" ? (
+                    <ClockControls
+                      shiftId={s.id}
+                      clockStatus={s.clock_status}
+                      entry={s.clock_entry}
+                    />
+                  ) : (
+                    <ConfirmBadge status={s.confirm_status} />
+                  )}
+                </CardContent>
+              </Card>
+            ))}
+            {!hasActiveClock && <UnscheduledClockIn events={clockableEvents} />}
+          </>
         )}
       </section>
 
@@ -182,12 +221,26 @@ export default async function EmployeeHomePage() {
       </Link>
 
       {/* Reminders */}
-      {(needsEmergency || needsAvailability) && (
+      {(needsEmergency || needsAvailability || needsDocuments || needsLicences) && (
         <section className="space-y-2">
           {needsEmergency && (
             <ReminderLink
               icon={UserCog}
               text="Add your emergency contact"
+              href="/app/profile"
+            />
+          )}
+          {needsDocuments && (
+            <ReminderLink
+              icon={FileText}
+              text="Upload your documents"
+              href="/app/profile"
+            />
+          )}
+          {needsLicences && (
+            <ReminderLink
+              icon={IdCard}
+              text="Add your licences & tickets"
               href="/app/profile"
             />
           )}

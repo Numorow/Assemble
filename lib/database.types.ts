@@ -904,7 +904,9 @@ export type Database = {
           id: string
           issued_date: string | null
           licence_type_id: string | null
+          no_expiry: boolean
           number: string | null
+          other_description: string | null
           updated_at: string
           verified: boolean
         }
@@ -916,7 +918,9 @@ export type Database = {
           id?: string
           issued_date?: string | null
           licence_type_id?: string | null
+          no_expiry?: boolean
           number?: string | null
+          other_description?: string | null
           updated_at?: string
           verified?: boolean
         }
@@ -928,7 +932,9 @@ export type Database = {
           id?: string
           issued_date?: string | null
           licence_type_id?: string | null
+          no_expiry?: boolean
           number?: string | null
+          other_description?: string | null
           updated_at?: string
           verified?: boolean
         }
@@ -1230,8 +1236,9 @@ export type Database = {
           created_at: string
           created_by: string | null
           end_at: string
-          event_id: string
+          event_id: string | null
           id: string
+          is_unscheduled: boolean
           location: string | null
           locked: boolean
           notes: string | null
@@ -1249,8 +1256,9 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           end_at: string
-          event_id: string
+          event_id?: string | null
           id?: string
+          is_unscheduled?: boolean
           location?: string | null
           locked?: boolean
           notes?: string | null
@@ -1268,8 +1276,9 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           end_at?: string
-          event_id?: string
+          event_id?: string | null
           id?: string
+          is_unscheduled?: boolean
           location?: string | null
           locked?: boolean
           notes?: string | null
@@ -1517,6 +1526,46 @@ export type Database = {
       agent_is_enabled: { Args: never; Returns: boolean }
       agent_is_room_member: { Args: { p_room_id: string }; Returns: boolean }
       agent_profile_id: { Args: never; Returns: string }
+      amend_timesheet: {
+        Args: {
+          p_break_minutes: number
+          p_clock_in: string
+          p_clock_out: string
+          p_reason: string
+          p_timesheet_id: string
+        }
+        Returns: {
+          approved_at: string | null
+          approved_by: string | null
+          break_minutes: number
+          clock_entry_id: string | null
+          created_at: string
+          edit_reason: string | null
+          employee_id: string | null
+          event_id: string | null
+          exported_at: string | null
+          id: string
+          ordinary_minutes: number
+          overtime_minutes: number
+          pay_period_id: string | null
+          public_holiday_minutes: number
+          saturday_minutes: number
+          shift_id: string
+          site_lead_confirmed_at: string | null
+          site_lead_confirmed_by: string | null
+          status: Database["public"]["Enums"]["timesheet_status"]
+          sunday_minutes: number
+          toil_minutes: number
+          updated_at: string
+          worked_minutes: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "timesheets"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       clock_action: {
         Args: {
           p_action: string
@@ -1554,8 +1603,83 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      clock_in_unscheduled: {
+        Args: {
+          p_device?: Json
+          p_event_id?: string
+          p_lat?: number
+          p_lng?: number
+        }
+        Returns: {
+          assigned_employee_id: string | null
+          break_minutes: number
+          classification_id: string | null
+          clock_status: Database["public"]["Enums"]["clock_status"]
+          confirm_status: Database["public"]["Enums"]["shift_confirm_status"]
+          created_at: string
+          created_by: string | null
+          end_at: string
+          event_id: string | null
+          id: string
+          is_unscheduled: boolean
+          location: string | null
+          locked: boolean
+          notes: string | null
+          published_at: string | null
+          report_to: string | null
+          start_at: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "shifts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       confirm_timesheet: {
         Args: { p_timesheet_id: string }
+        Returns: {
+          approved_at: string | null
+          approved_by: string | null
+          break_minutes: number
+          clock_entry_id: string | null
+          created_at: string
+          edit_reason: string | null
+          employee_id: string | null
+          event_id: string | null
+          exported_at: string | null
+          id: string
+          ordinary_minutes: number
+          overtime_minutes: number
+          pay_period_id: string | null
+          public_holiday_minutes: number
+          saturday_minutes: number
+          shift_id: string
+          site_lead_confirmed_at: string | null
+          site_lead_confirmed_by: string | null
+          status: Database["public"]["Enums"]["timesheet_status"]
+          sunday_minutes: number
+          toil_minutes: number
+          updated_at: string
+          worked_minutes: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "timesheets"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      create_manual_timesheet: {
+        Args: {
+          p_break_minutes: number
+          p_clock_in: string
+          p_clock_out: string
+          p_employee_id: string
+          p_event_id?: string
+          p_reason: string
+        }
         Returns: {
           approved_at: string | null
           approved_by: string | null
@@ -1616,6 +1740,13 @@ export type Database = {
       is_room_member: { Args: { room_id: string }; Returns: boolean }
       is_site_lead_of: { Args: { event_id: string }; Returns: boolean }
       is_super_admin: { Args: never; Returns: boolean }
+      list_clockable_events: {
+        Args: never
+        Returns: {
+          id: string
+          name: string
+        }[]
+      }
       post_agent_message: {
         Args: { p_body: string; p_room_id: string; p_secret: string }
         Returns: string
@@ -1631,8 +1762,9 @@ export type Database = {
           created_at: string
           created_by: string | null
           end_at: string
-          event_id: string
+          event_id: string | null
           id: string
+          is_unscheduled: boolean
           location: string | null
           locked: boolean
           notes: string | null
@@ -1923,3 +2055,4 @@ export const Constants = {
     },
   },
 } as const
+

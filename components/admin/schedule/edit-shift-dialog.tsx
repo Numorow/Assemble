@@ -75,7 +75,7 @@ export function EditShiftDialog({
     }
     if (open && shift) {
       setForm({
-        eventId: shift.event_id,
+        eventId: shift.event_id ?? "",
         assignedEmployeeId: shift.assigned_employee_id ?? "none",
         classificationId: shift.classification_id ?? "none",
         startLocal: isoToAwstLocalInput(shift.start_at),

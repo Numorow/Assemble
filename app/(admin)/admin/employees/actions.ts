@@ -357,20 +357,85 @@ export async function updateEmployeeDetails(
   return { ok: true };
 }
 
+const addDocumentSchema = z.object({
+  employeeId: z.string().uuid(),
+  kind: z.string().trim().min(1).max(150),
+  storagePath: z.string().min(1),
+  originalFilename: z.string().min(1),
+  mimeType: z.string().optional(),
+  sizeBytes: z.number().optional(),
+});
+
+/** Record a document uploaded (client-side) to the `documents` bucket on an
+ *  employee's behalf. Storage RLS limits the upload itself to is_admin(). */
+export async function addEmployeeDocument(
+  input: z.infer<typeof addDocumentSchema>,
+): Promise<ActionResult> {
+  const user = await requireAdmin();
+  if (!user) return { error: "Not authorised" };
+  const parsed = addDocumentSchema.safeParse(input);
+  if (!parsed.success) return { error: "Invalid document details" };
+  const v = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.from("documents").insert({
+    owner_employee_id: v.employeeId,
+    uploaded_by: user.id,
+    kind: v.kind,
+    storage_path: v.storagePath,
+    original_filename: v.originalFilename,
+    mime_type: v.mimeType ?? null,
+    size_bytes: v.sizeBytes ?? null,
+  });
+  if (error) return { error: error.message };
+  revalidatePath(`/admin/employees/${v.employeeId}`);
+  return { ok: true };
+}
+
+export async function deleteEmployeeDocument(
+  id: string,
+  employeeId: string,
+): Promise<ActionResult> {
+  if (!(await requireAdmin())) return { error: "Not authorised" };
+  const supabase = await createClient();
+  const { data: doc, error: readErr } = await supabase
+    .from("documents")
+    .select("storage_path")
+    .eq("id", id)
+    .eq("owner_employee_id", employeeId)
+    .maybeSingle();
+  if (readErr) return { error: readErr.message };
+  if (!doc) return { error: "Document not found" };
+  const { error } = await supabase
+    .from("documents")
+    .delete()
+    .eq("id", id)
+    .eq("owner_employee_id", employeeId);
+  if (error) return { error: error.message };
+  await supabase.storage.from("documents").remove([doc.storage_path]);
+  revalidatePath(`/admin/employees/${employeeId}`);
+  return { ok: true };
+}
+
 export async function addLicence(input: {
   employeeId: string;
-  licenceTypeId: string;
+  licenceTypeId?: string;
+  otherDescription?: string;
   number?: string;
   expiryDate?: string;
+  noExpiry?: boolean;
 }): Promise<ActionResult> {
   if (!(await requireAdmin())) return { error: "Not authorised" };
-  if (!input.licenceTypeId) return { error: "Licence type is required" };
+  const other = input.otherDescription?.trim() || null;
+  if (!input.licenceTypeId === !other)
+    return { error: "Pick a licence type or describe it" };
   const supabase = await createClient();
   const { error } = await supabase.from("licences").insert({
     employee_id: input.employeeId,
-    licence_type_id: input.licenceTypeId,
+    licence_type_id: input.licenceTypeId || null,
+    other_description: other,
     number: input.number?.trim() || null,
-    expiry_date: input.expiryDate || null,
+    expiry_date: input.noExpiry ? null : input.expiryDate || null,
+    no_expiry: input.noExpiry ?? false,
   });
   if (error) return { error: error.message };
   revalidatePath(`/admin/employees/${input.employeeId}`);

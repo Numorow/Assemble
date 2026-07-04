@@ -6,10 +6,12 @@ import { getSessionUser } from "@/lib/auth";
 import { classifyPeriod } from "@/lib/payroll/engine";
 import {
   TIMESHEET_MANAGER_ROLES,
+  TIMESHEET_EDITOR_ROLES,
   TIMESHEET_FINAL_STATUSES,
   type TimesheetStatus,
 } from "@/lib/constants/timesheets";
 import { UNLOCK_ROLES } from "@/lib/constants/shifts";
+import { addDaysToDayKey, awstLocalInputToIso } from "@/lib/time/awst";
 
 type Result<T = unknown> = { ok?: boolean; error?: string } & T;
 
@@ -23,6 +25,19 @@ async function requireManager() {
   if (!u || !u.roles.some((r) => (TIMESHEET_MANAGER_ROLES as readonly string[]).includes(r)))
     return null;
   return u;
+}
+
+/** Editors = managers + scheduler. Writes go through SECURITY DEFINER RPCs
+ *  (which re-check the same roles), so scheduler needs no timesheets RLS. */
+async function requireEditor() {
+  const u = await getSessionUser();
+  if (!u || !u.roles.some((r) => (TIMESHEET_EDITOR_ROLES as readonly string[]).includes(r)))
+    return null;
+  return u;
+}
+
+function isManager(roles: string[]): boolean {
+  return roles.some((r) => (TIMESHEET_MANAGER_ROLES as readonly string[]).includes(r));
 }
 
 function canLock(roles: string[]): boolean {
@@ -192,6 +207,83 @@ export async function adjustTimesheet(
   if (error) return { error: error.message };
 
   if (ts.pay_period_id) await recalculatePayPeriod(ts.pay_period_id);
+  revalidate();
+  return { ok: true };
+}
+
+/** Amend the actual clock times of any employee's timesheet. Editors
+ *  (incl. scheduler) go through the amend_timesheet SECURITY DEFINER RPC,
+ *  which recomputes worked minutes, re-homes the pay period, updates the
+ *  clock entry with edited_by/edit_reason, and audits the change. */
+export async function amendTimesheet(
+  id: string,
+  input: {
+    clockInLocal: string; // "YYYY-MM-DDTHH:MM" AWST
+    clockOutLocal: string;
+    breakMinutes?: number;
+    reason: string;
+  },
+): Promise<Result> {
+  const user = await requireEditor();
+  if (!user) return { error: "Not authorised" };
+  if (!input.reason?.trim()) return { error: "A reason is required" };
+  if (!input.clockInLocal || !input.clockOutLocal)
+    return { error: "Clock-in and clock-out times are required" };
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("amend_timesheet", {
+    p_timesheet_id: id,
+    p_clock_in: awstLocalInputToIso(input.clockInLocal),
+    p_clock_out: awstLocalInputToIso(input.clockOutLocal),
+    p_break_minutes: Math.max(0, Math.round(input.breakMinutes ?? 0)),
+    p_reason: input.reason.trim(),
+  });
+  if (error) return { error: friendly(error) };
+
+  // Schedulers can't run the recalc (it writes via RLS); the sheet stays
+  // `generated` with ordinary = worked until a manager recalc/approval —
+  // identical to a fresh clock-out.
+  const periodId = (data as { pay_period_id: string | null } | null)?.pay_period_id;
+  if (periodId && isManager(user.roles)) await recalculatePayPeriod(periodId);
+  revalidate();
+  return { ok: true };
+}
+
+/** Manually record a timesheet for any employee (unscheduled shift + complete
+ *  clock entry via the create_manual_timesheet SECURITY DEFINER RPC). */
+export async function createManualTimesheet(input: {
+  employeeId: string;
+  eventId?: string;
+  dateKey: string; // "YYYY-MM-DD" AWST
+  startTime: string; // "HH:MM"
+  endTime: string; // "HH:MM" — rolls to the next day when <= startTime
+  breakMinutes?: number;
+  reason: string;
+}): Promise<Result> {
+  const user = await requireEditor();
+  if (!user) return { error: "Not authorised" };
+  if (!input.employeeId) return { error: "Pick a crew member" };
+  if (!input.dateKey || !input.startTime || !input.endTime)
+    return { error: "Date, start and end times are required" };
+  if (!input.reason?.trim()) return { error: "A reason is required" };
+
+  const endDay =
+    input.endTime <= input.startTime
+      ? addDaysToDayKey(input.dateKey, 1) // overnight shift
+      : input.dateKey;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("create_manual_timesheet", {
+    p_employee_id: input.employeeId,
+    p_clock_in: awstLocalInputToIso(`${input.dateKey}T${input.startTime}`),
+    p_clock_out: awstLocalInputToIso(`${endDay}T${input.endTime}`),
+    p_break_minutes: Math.max(0, Math.round(input.breakMinutes ?? 0)),
+    p_reason: input.reason.trim(),
+    p_event_id: input.eventId || undefined,
+  });
+  if (error) return { error: friendly(error) };
+
+  const periodId = (data as { pay_period_id: string | null } | null)?.pay_period_id;
+  if (periodId && isManager(user.roles)) await recalculatePayPeriod(periodId);
   revalidate();
   return { ok: true };
 }

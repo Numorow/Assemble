@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -33,10 +34,14 @@ export function LicenceUploader({
   const supabase = createClient();
   const [pending, start] = useTransition();
   const [typeId, setTypeId] = useState("");
+  const [otherDesc, setOtherDesc] = useState("");
   const [number, setNumber] = useState("");
   const [expiry, setExpiry] = useState("");
+  const [noExpiry, setNoExpiry] = useState(false);
   const cameraRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const isOther = typeId === "other";
 
   const view = async (path: string) => {
     const { data, error } = await supabase.storage
@@ -68,6 +73,10 @@ export function LicenceUploader({
       toast.error("Pick a licence type first");
       return;
     }
+    if (isOther && !otherDesc.trim()) {
+      toast.error("Describe the licence or ticket");
+      return;
+    }
     if (file.size > 10 * 1024 * 1024) {
       toast.error("File too large (max 10MB)");
       return;
@@ -87,10 +96,12 @@ export function LicenceUploader({
     }
 
     const res = await addMyLicence({
-      licenceTypeId: typeId,
+      licenceTypeId: isOther ? undefined : typeId,
+      otherDescription: isOther ? otherDesc.trim() : undefined,
       number,
       issuedDate: undefined,
-      expiryDate: expiry,
+      expiryDate: noExpiry ? undefined : expiry,
+      noExpiry,
       storagePath: path,
       originalFilename: file.name,
       mimeType: file.type || undefined,
@@ -104,8 +115,10 @@ export function LicenceUploader({
 
     toast.success("Licence added");
     setTypeId("");
+    setOtherDesc("");
     setNumber("");
     setExpiry("");
+    setNoExpiry(false);
     router.refresh();
   };
 
@@ -120,11 +133,16 @@ export function LicenceUploader({
             >
               <div className="min-w-0">
                 <p className="truncate font-medium">
-                  {l.licence_type?.name ?? "Licence"}
+                  {l.licence_type?.name ??
+                    (l.other_description ? `Other — ${l.other_description}` : "Licence")}
                   {l.number ? ` · ${l.number}` : ""}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {l.expiry_date ? `Expires ${formatDate(l.expiry_date)}` : "No expiry"}
+                  {l.no_expiry
+                    ? "No expiry"
+                    : l.expiry_date
+                      ? `Expires ${formatDate(l.expiry_date)}`
+                      : "Expiry not set"}
                   {" · "}
                   <span className={cn(l.verified ? "text-success" : "text-warning")}>
                     {l.verified ? "Verified" : "Unverified"}
@@ -178,9 +196,23 @@ export function LicenceUploader({
                   {t.name}
                 </SelectItem>
               ))}
+              <SelectItem value="other">Other…</SelectItem>
             </SelectContent>
           </Select>
         </div>
+        {isOther && (
+          <div className="space-y-1.5">
+            <Label htmlFor="my-lic-other">What is it?</Label>
+            <Input
+              id="my-lic-other"
+              value={otherDesc}
+              maxLength={120}
+              disabled={pending}
+              onChange={(e) => setOtherDesc(e.target.value)}
+              placeholder="e.g. EWP Yellow Card"
+            />
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1.5">
             <Label htmlFor="my-lic-number">Number</Label>
@@ -198,11 +230,22 @@ export function LicenceUploader({
             <Input
               id="my-lic-expiry"
               type="date"
-              value={expiry}
-              disabled={pending}
+              value={noExpiry ? "" : expiry}
+              disabled={pending || noExpiry}
               onChange={(e) => setExpiry(e.target.value)}
             />
           </div>
+        </div>
+        <div className="flex items-center justify-between rounded-md border px-3 py-2">
+          <Label htmlFor="my-lic-noexpiry" className="cursor-pointer">
+            No expiry
+          </Label>
+          <Switch
+            id="my-lic-noexpiry"
+            checked={noExpiry}
+            onCheckedChange={setNoExpiry}
+            disabled={pending}
+          />
         </div>
 
         <input

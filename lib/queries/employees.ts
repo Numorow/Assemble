@@ -82,12 +82,17 @@ export type EmployeeDetail = {
     id: string;
     kind: string | null;
     original_filename: string | null;
+    storage_path: string;
+    mime_type: string | null;
+    size_bytes: number | null;
     created_at: string;
   }[];
   licences: {
     id: string;
     number: string | null;
     expiry_date: string | null;
+    no_expiry: boolean;
+    other_description: string | null;
     verified: boolean;
     licence_type: { name: string } | null;
     document: { id: string; storage_path: string } | null;
@@ -124,13 +129,13 @@ export async function getEmployeeDetail(
     supabase.from("role_assignments").select("role").eq("user_id", emp.profile_id),
     supabase
       .from("documents")
-      .select("id, kind, original_filename, created_at")
+      .select("id, kind, original_filename, storage_path, mime_type, size_bytes, created_at")
       .eq("owner_employee_id", id)
       .order("created_at", { ascending: false }),
     supabase
       .from("licences")
       .select(
-        "id, number, expiry_date, verified, licence_type:licence_types(name), document:documents(id, storage_path)",
+        "id, number, expiry_date, no_expiry, other_description, verified, licence_type:licence_types(name), document:documents(id, storage_path)",
       )
       .eq("employee_id", id),
     supabase

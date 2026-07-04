@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -27,6 +28,8 @@ type Licence = {
   id: string;
   number: string | null;
   expiry_date: string | null;
+  no_expiry: boolean;
+  other_description: string | null;
   verified: boolean;
   licence_type: { name: string } | null;
   document: { id: string; storage_path: string } | null;
@@ -46,8 +49,12 @@ export function LicenceManager({
   const [pending, start] = useTransition();
   const [adding, setAdding] = useState(false);
   const [typeId, setTypeId] = useState("");
+  const [otherDesc, setOtherDesc] = useState("");
   const [number, setNumber] = useState("");
   const [expiry, setExpiry] = useState("");
+  const [noExpiry, setNoExpiry] = useState(false);
+
+  const isOther = typeId === "other";
 
   const view = async (path: string) => {
     const { data, error } = await supabase.storage
@@ -63,8 +70,10 @@ export function LicenceManager({
   const closeForm = () => {
     setAdding(false);
     setTypeId("");
+    setOtherDesc("");
     setNumber("");
     setExpiry("");
+    setNoExpiry(false);
   };
 
   const run = (
@@ -88,13 +97,19 @@ export function LicenceManager({
       toast.error("Pick a licence type");
       return;
     }
+    if (isOther && !otherDesc.trim()) {
+      toast.error("Describe the licence or ticket");
+      return;
+    }
     run(
       () =>
         addLicence({
           employeeId,
-          licenceTypeId: typeId,
+          licenceTypeId: isOther ? undefined : typeId,
+          otherDescription: isOther ? otherDesc.trim() : undefined,
           number,
-          expiryDate: expiry,
+          expiryDate: noExpiry ? undefined : expiry,
+          noExpiry,
         }),
       "Licence added",
       closeForm,
@@ -112,11 +127,16 @@ export function LicenceManager({
             >
               <div className="min-w-0">
                 <p className="truncate font-medium">
-                  {l.licence_type?.name ?? "Licence"}
+                  {l.licence_type?.name ??
+                    (l.other_description ? `Other — ${l.other_description}` : "Licence")}
                   {l.number ? ` · ${l.number}` : ""}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {l.expiry_date ? `Expires ${formatDate(l.expiry_date)}` : "No expiry"}
+                  {l.no_expiry
+                    ? "No expiry"
+                    : l.expiry_date
+                      ? `Expires ${formatDate(l.expiry_date)}`
+                      : "Expiry not set"}
                   {" · "}
                   <span className={l.verified ? "text-success" : "text-warning"}>
                     {l.verified ? "Verified" : "Unverified"}
@@ -182,9 +202,23 @@ export function LicenceManager({
                     {t.name}
                   </SelectItem>
                 ))}
+                <SelectItem value="other">Other…</SelectItem>
               </SelectContent>
             </Select>
           </div>
+          {isOther && (
+            <div className="space-y-1.5">
+              <Label htmlFor="lother">What is it?</Label>
+              <Input
+                id="lother"
+                value={otherDesc}
+                maxLength={120}
+                disabled={pending}
+                onChange={(e) => setOtherDesc(e.target.value)}
+                placeholder="e.g. EWP Yellow Card"
+              />
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1.5">
               <Label htmlFor="lnum">Number</Label>
@@ -202,11 +236,22 @@ export function LicenceManager({
               <Input
                 id="lexp"
                 type="date"
-                value={expiry}
-                disabled={pending}
+                value={noExpiry ? "" : expiry}
+                disabled={pending || noExpiry}
                 onChange={(e) => setExpiry(e.target.value)}
               />
             </div>
+          </div>
+          <div className="flex items-center justify-between rounded-md border px-3 py-2">
+            <Label htmlFor="lnoexp" className="cursor-pointer font-normal">
+              No expiry
+            </Label>
+            <Switch
+              id="lnoexp"
+              checked={noExpiry}
+              onCheckedChange={setNoExpiry}
+              disabled={pending}
+            />
           </div>
           <div className="flex gap-2">
             <Button size="sm" className="flex-1" disabled={pending} onClick={submit}>

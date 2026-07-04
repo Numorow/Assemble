@@ -762,7 +762,8 @@ async function toolUpdateShift(
       endLocal = `${input.target_day}T${endLocal.split("T")[1]}`;
     }
     const res = await updateShift(shiftId, {
-      eventId: current.event_id,
+      // Unscheduled shifts can have no event; "" round-trips as null.
+      eventId: current.event_id ?? "",
       startLocal,
       endLocal,
       classificationId,

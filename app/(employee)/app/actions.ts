@@ -63,6 +63,27 @@ export async function clockAction(
   return { ok: true };
 }
 
+/** Ad-hoc clock-in with no rostered shift: the RPC creates an unscheduled
+ *  shift (optionally attributed to an event) plus the open clock entry.
+ *  Break / clock-out then run through the normal clockAction flow. */
+export async function clockInUnscheduled(
+  opts: { eventId?: string; lat?: number; lng?: number; userAgent?: string } = {},
+): Promise<Result> {
+  const user = await getSessionUser();
+  if (!user) return { error: "Not signed in" };
+  if (!user.employeeId) return { error: "No crew profile linked yet" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("clock_in_unscheduled", {
+    p_event_id: opts.eventId,
+    p_lat: opts.lat,
+    p_lng: opts.lng,
+    p_device: opts.userAgent ? { user_agent: opts.userAgent } : undefined,
+  });
+  if (error) return { error: friendly(error) };
+  revalidateEmployee();
+  return { ok: true };
+}
+
 export async function markNotificationsRead(ids?: string[]): Promise<Result> {
   const user = await getSessionUser();
   if (!user) return { error: "Not signed in" };
@@ -213,16 +234,23 @@ export async function deleteAvailability(id: string): Promise<Result> {
   return { ok: true };
 }
 
-const addLicenceSchema = z.object({
-  licenceTypeId: z.string().uuid(),
-  number: z.string().trim().max(60).optional(),
-  issuedDate: z.string().optional(),
-  expiryDate: z.string().optional(),
-  storagePath: z.string().min(1),
-  originalFilename: z.string().min(1),
-  mimeType: z.string().optional(),
-  sizeBytes: z.number().optional(),
-});
+const addLicenceSchema = z
+  .object({
+    licenceTypeId: z.string().uuid().optional(),
+    otherDescription: z.string().trim().min(1).max(120).optional(),
+    number: z.string().trim().max(60).optional(),
+    issuedDate: z.string().optional(),
+    expiryDate: z.string().optional(),
+    noExpiry: z.boolean().optional(),
+    storagePath: z.string().min(1),
+    originalFilename: z.string().min(1),
+    mimeType: z.string().optional(),
+    sizeBytes: z.number().optional(),
+  })
+  // exactly one of: a known type, or an "Other" description
+  .refine((v) => !!v.licenceTypeId !== !!v.otherDescription, {
+    message: "Pick a licence type or describe it",
+  });
 
 /** Employee self-reports a licence: the file is already uploaded client-side
  *  to the `documents` bucket (same flow as DocumentManager). Creates the
@@ -259,11 +287,13 @@ export async function addMyLicence(
     .from("licences")
     .insert({
       employee_id: user.employeeId,
-      licence_type_id: v.licenceTypeId,
+      licence_type_id: v.licenceTypeId ?? null,
+      other_description: v.otherDescription ?? null,
       document_id: doc.id,
       number: v.number?.trim() || null,
       issued_date: v.issuedDate || null,
-      expiry_date: v.expiryDate || null,
+      expiry_date: v.noExpiry ? null : v.expiryDate || null,
+      no_expiry: v.noExpiry ?? false,
       verified: false,
     })
     .select("id")

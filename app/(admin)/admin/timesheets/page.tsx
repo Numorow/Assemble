@@ -1,7 +1,11 @@
 import { Clock } from "lucide-react";
 import { getSessionUser } from "@/lib/auth";
 import { listPayPeriods, listTimesheetsForPeriod } from "@/lib/queries/timesheets";
-import { TIMESHEET_MANAGER_ROLES } from "@/lib/constants/timesheets";
+import { listScheduleEmployees, listScheduleEvents } from "@/lib/queries/schedule";
+import {
+  TIMESHEET_MANAGER_ROLES,
+  TIMESHEET_EDITOR_ROLES,
+} from "@/lib/constants/timesheets";
 import { PeriodSelector } from "@/components/admin/timesheets/period-selector";
 import { RecalcButton } from "@/components/admin/timesheets/recalc-button";
 import { TimesheetsTable } from "@/components/admin/timesheets/timesheets-table";
@@ -18,10 +22,23 @@ export default async function AdminTimesheetsPage({
   const canManage =
     !!user &&
     user.roles.some((r) => (TIMESHEET_MANAGER_ROLES as readonly string[]).includes(r));
+  const canEdit =
+    !!user &&
+    user.roles.some((r) => (TIMESHEET_EDITOR_ROLES as readonly string[]).includes(r));
 
   const current = periods.find((p) => p.id === searchParams.period) ?? periods[0] ?? null;
-  const timesheets = current ? await listTimesheetsForPeriod(current.id) : [];
+  const [timesheets, employees, events] = await Promise.all([
+    current ? listTimesheetsForPeriod(current.id) : Promise.resolve([]),
+    canEdit ? listScheduleEmployees() : Promise.resolve([]),
+    canEdit ? listScheduleEvents() : Promise.resolve([]),
+  ]);
   const locked = current?.status === "locked";
+
+  const crewOptions = employees.map((e) => ({
+    id: e.id,
+    name: e.profile?.preferred_name || e.profile?.full_name || "Unnamed",
+  }));
+  const eventOptions = events.map((e) => ({ id: e.id, name: e.name }));
 
   return (
     <div className="space-y-5">
@@ -41,15 +58,34 @@ export default async function AdminTimesheetsPage({
       </div>
 
       {!current ? (
-        <div className="flex min-h-[50vh] flex-col items-center justify-center rounded-xl border border-dashed bg-muted/30 p-8 text-center">
-          <Clock className="h-7 w-7 text-muted-foreground" />
-          <p className="mt-3 max-w-sm text-sm text-muted-foreground">
-            No timesheets yet. They&apos;re generated automatically when crew clock out of their
-            shifts — pay periods will appear here once that happens.
-          </p>
+        <div className="space-y-4">
+          <div className="flex min-h-[50vh] flex-col items-center justify-center rounded-xl border border-dashed bg-muted/30 p-8 text-center">
+            <Clock className="h-7 w-7 text-muted-foreground" />
+            <p className="mt-3 max-w-sm text-sm text-muted-foreground">
+              No timesheets yet. They&apos;re generated automatically when crew clock out of
+              their shifts — or add one manually below.
+            </p>
+          </div>
+          {canEdit && (
+            <TimesheetsTable
+              timesheets={[]}
+              canManage={canManage}
+              canEdit={canEdit}
+              locked={false}
+              employees={crewOptions}
+              events={eventOptions}
+            />
+          )}
         </div>
       ) : (
-        <TimesheetsTable timesheets={timesheets} canManage={canManage} locked={locked} />
+        <TimesheetsTable
+          timesheets={timesheets}
+          canManage={canManage}
+          canEdit={canEdit}
+          locked={locked}
+          employees={crewOptions}
+          events={eventOptions}
+        />
       )}
     </div>
   );

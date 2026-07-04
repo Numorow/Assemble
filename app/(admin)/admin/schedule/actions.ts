@@ -34,7 +34,9 @@ function canUnlock(roles: string[]): boolean {
 
 function toRow(input: ShiftInput) {
   return {
-    event_id: input.eventId,
+    // "" preserves-as-null: only unscheduled shifts can legitimately have no
+    // event, and their edit dialog keeps the event field locked/empty.
+    event_id: input.eventId || null,
     assigned_employee_id: input.assignedEmployeeId || null,
     classification_id: input.classificationId || null,
     start_at: awstLocalInputToIso(input.startLocal),
@@ -103,7 +105,7 @@ export async function updateShift(
   const { error } = await supabase.from("shifts").update(row).eq("id", id);
   if (error) return { error: error.message };
   revalidatePath("/admin/schedule");
-  revalidatePath(`/admin/events/${input.eventId}`);
+  if (input.eventId) revalidatePath(`/admin/events/${input.eventId}`);
   return { ok: true };
 }
 

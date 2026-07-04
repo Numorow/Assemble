@@ -13,7 +13,7 @@ export type ClockEntry = {
 
 export type EmployeeShift = {
   id: string;
-  event_id: string;
+  event_id: string | null;
   start_at: string;
   end_at: string;
   break_minutes: number;
@@ -24,6 +24,7 @@ export type EmployeeShift = {
   confirm_status: ShiftConfirmStatus;
   clock_status: ClockStatus;
   locked: boolean;
+  is_unscheduled: boolean;
   classification: { id: string; name: string } | null;
   event: {
     id: string;
@@ -36,7 +37,7 @@ export type EmployeeShift = {
 };
 
 const SHIFT_SELECT =
-  "id, event_id, start_at, end_at, break_minutes, location, report_to, notes, published_at, confirm_status, clock_status, locked, " +
+  "id, event_id, start_at, end_at, break_minutes, location, report_to, notes, published_at, confirm_status, clock_status, locked, is_unscheduled, " +
   "classification:classifications!shifts_classification_id_fkey(id, name), " +
   "event:events!shifts_event_id_fkey(id, name, venue_name, address, status), " +
   "clock_entries(id, clock_in_at, clock_out_at, break_started_at, break_ended_at, break_minutes)";
@@ -48,6 +49,14 @@ type RawShift = Omit<EmployeeShift, "clock_entry"> & {
 function mapShift(row: RawShift): EmployeeShift {
   const { clock_entries, ...rest } = row;
   return { ...rest, clock_entry: clock_entries?.[0] ?? null };
+}
+
+/** Events a crew member may attribute an unscheduled clock-in to.
+ *  Security-definer RPC: events RLS hides non-member events from crew. */
+export async function listClockableEvents(): Promise<{ id: string; name: string }[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("list_clockable_events");
+  return (data ?? []) as { id: string; name: string }[];
 }
 
 /** Published shifts assigned to the crew member, oldest first. */
@@ -220,6 +229,8 @@ export type MyLicence = {
   number: string | null;
   issued_date: string | null;
   expiry_date: string | null;
+  no_expiry: boolean;
+  other_description: string | null;
   verified: boolean;
   licence_type: { id: string; name: string } | null;
   document: { id: string; storage_path: string; original_filename: string | null } | null;
@@ -230,7 +241,7 @@ export async function listMyLicences(employeeId: string): Promise<MyLicence[]> {
   const { data } = await supabase
     .from("licences")
     .select(
-      "id, number, issued_date, expiry_date, verified, " +
+      "id, number, issued_date, expiry_date, no_expiry, other_description, verified, " +
         "licence_type:licence_types(id, name), " +
         "document:documents(id, storage_path, original_filename)",
     )

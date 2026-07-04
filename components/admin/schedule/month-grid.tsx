@@ -22,9 +22,19 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { ShiftChip } from "./shift-chip";
-import { DayCell } from "./day-cell";
+import { DayCell, type CellUnavailability } from "./day-cell";
 import { CrewAvatar } from "./crew-avatar";
-import { awstDayKey, moveIsoRangeToDay } from "@/lib/time/awst";
+import {
+  addDaysToDayKey,
+  awstDateTimeToUtc,
+  awstDayKey,
+  formatAwstTime,
+  moveIsoRangeToDay,
+} from "@/lib/time/awst";
+import {
+  AVAILABILITY_LABELS,
+  type AvailabilityKind,
+} from "@/lib/constants/availability";
 import {
   computeWarnings,
   worstSeverity,
@@ -45,6 +55,7 @@ import type {
   ScheduleShift,
   ScheduleEmployee,
   PublicHoliday,
+  AvailabilityRow,
 } from "@/lib/queries/schedule";
 import type { CreatePrefill } from "./create-shift-dialog";
 
@@ -73,6 +84,7 @@ export function MonthGrid({
   employees,
   fortnightHours,
   holidays,
+  availability,
   ctx,
   canManage,
   onOpenShift,
@@ -83,6 +95,7 @@ export function MonthGrid({
   employees: ScheduleEmployee[];
   fortnightHours?: FortnightHours;
   holidays: PublicHoliday[];
+  availability: AvailabilityRow[];
   ctx: WarningCtx;
   canManage: boolean;
   onOpenShift: (s: ScheduleShift) => void;
@@ -146,6 +159,48 @@ export function MonthGrid({
     }
     return m;
   }, [shifts]);
+
+  // empId → dayKey → cell summary for unavailable/leave blocks, so the grid
+  // shows *why* someone shouldn't be dropped on a day, not just a warn dot.
+  const unavailByCell = useMemo(() => {
+    const m = new Map<string, Map<string, CellUnavailability>>();
+    for (const a of availability) {
+      const kind = a.kind as AvailabilityKind;
+      if (kind !== "unavailable" && kind !== "leave") continue;
+      const startMs = new Date(a.start_at).getTime();
+      const endMs = new Date(a.end_at).getTime();
+      if (!(endMs > startMs)) continue;
+      const lastKey = awstDayKey(new Date(endMs - 1).toISOString());
+      for (
+        let dayKey = awstDayKey(a.start_at);
+        dayKey <= lastKey;
+        dayKey = addDaysToDayKey(dayKey, 1)
+      ) {
+        const dayStartMs = new Date(awstDateTimeToUtc(dayKey, 0, 0)).getTime();
+        const dayEndMs = dayStartMs + 24 * 60 * 60_000;
+        const full = startMs <= dayStartMs && endMs >= dayEndMs;
+        const label = full
+          ? AVAILABILITY_LABELS[kind]
+          : `${formatAwstTime(new Date(Math.max(startMs, dayStartMs)).toISOString())}–${formatAwstTime(new Date(Math.min(endMs, dayEndMs)).toISOString())}`;
+        const tooltip = `${AVAILABILITY_LABELS[kind]}${a.note ? ` — ${a.note}` : ""}`;
+        if (!m.has(a.employee_id)) m.set(a.employee_id, new Map());
+        const dm = m.get(a.employee_id)!;
+        const prev = dm.get(dayKey);
+        const allDay = (prev?.allDay ?? false) || full;
+        dm.set(dayKey, {
+          allDay,
+          // a full-day block dominates; otherwise stack the partial windows
+          label: allDay
+            ? AVAILABILITY_LABELS[kind]
+            : prev
+              ? `${prev.label}, ${label}`
+              : label,
+          tooltip: prev ? `${prev.tooltip}\n${tooltip}` : tooltip,
+        });
+      }
+    }
+    return m;
+  }, [availability]);
 
   const sevByShift = useMemo(() => {
     const m = new Map<string, "block" | "warn" | "info" | null>();
@@ -344,6 +399,7 @@ export function MonthGrid({
                     isWeekend={d.weekend}
                     isHoliday={holidaySet.has(d.key)}
                     isToday={d.isToday}
+                    unavailability={unavailByCell.get(row.empId)?.get(d.key)}
                     canManage={canManage}
                     onAdd={() =>
                       onAdd({

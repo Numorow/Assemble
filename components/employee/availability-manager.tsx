@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -16,10 +17,12 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
+  addDaysToDayKey,
+  awstDayKey,
   awstLocalInputToIso,
+  awstWallClock,
   formatAwstDate,
   formatAwstTime,
-  isoToAwstLocalInput,
 } from "@/lib/time/awst";
 import {
   AVAILABILITY_KINDS,
@@ -36,49 +39,90 @@ import type { AvailabilityBlock } from "@/lib/queries/employee";
 
 const DEFAULT_KIND: AvailabilityKind = "unavailable";
 
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** All-day blocks are stored as AWST midnight → next-day AWST midnight. */
+function isAllDayBlock(b: { start_at: string; end_at: string }): boolean {
+  const s = awstWallClock(b.start_at);
+  const e = awstWallClock(b.end_at);
+  return s.hh === 0 && s.mm === 0 && e.hh === 0 && e.mm === 0;
+}
+
 export function AvailabilityManager({ blocks }: { blocks: AvailabilityBlock[] }) {
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [startLocal, setStartLocal] = useState("");
-  const [endLocal, setEndLocal] = useState("");
   const [kind, setKind] = useState<AvailabilityKind>(DEFAULT_KIND);
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [allDay, setAllDay] = useState(true);
+  const [startTime, setStartTime] = useState("08:00");
+  const [endTime, setEndTime] = useState("17:00");
   const [note, setNote] = useState("");
   const [pending, start] = useTransition();
   const router = useRouter();
 
-  const openAdd = () => {
+  const resetForm = () => {
     setEditingId(null);
-    setStartLocal("");
-    setEndLocal("");
     setKind(DEFAULT_KIND);
+    setFromDate("");
+    setToDate("");
+    setAllDay(true);
+    setStartTime("08:00");
+    setEndTime("17:00");
     setNote("");
+  };
+
+  const openAdd = () => {
+    resetForm();
     setFormOpen(true);
   };
 
   const openEdit = (b: AvailabilityBlock) => {
     setEditingId(b.id);
-    setStartLocal(isoToAwstLocalInput(b.start_at));
-    setEndLocal(isoToAwstLocalInput(b.end_at));
     setKind(b.kind as AvailabilityKind);
     setNote(b.note ?? "");
+    const startDay = awstDayKey(b.start_at);
+    setFromDate(startDay);
+    if (isAllDayBlock(b)) {
+      setAllDay(true);
+      // exclusive next-midnight end → inclusive last day
+      setToDate(addDaysToDayKey(awstDayKey(b.end_at), -1));
+      setStartTime("08:00");
+      setEndTime("17:00");
+    } else {
+      setAllDay(false);
+      setToDate(awstDayKey(b.end_at));
+      const s = awstWallClock(b.start_at);
+      const e = awstWallClock(b.end_at);
+      setStartTime(`${pad(s.hh)}:${pad(s.mm)}`);
+      setEndTime(`${pad(e.hh)}:${pad(e.mm)}`);
+    }
     setFormOpen(true);
   };
 
   const closeForm = () => {
     setFormOpen(false);
-    setEditingId(null);
-    setStartLocal("");
-    setEndLocal("");
-    setKind(DEFAULT_KIND);
-    setNote("");
+    resetForm();
+  };
+
+  const onFromDateChange = (v: string) => {
+    setFromDate(v);
+    // keep the range valid: "to" follows "from" until set to a later day
+    if (!toDate || toDate < v) setToDate(v);
   };
 
   const submit = () =>
     start(async () => {
-      if (!startLocal || !endLocal) {
-        toast.error("Pick a start and end");
+      if (!fromDate || !toDate) {
+        toast.error("Pick the date(s)");
         return;
       }
+      const startLocal = allDay
+        ? `${fromDate}T00:00`
+        : `${fromDate}T${startTime || "00:00"}`;
+      const endLocal = allDay
+        ? `${addDaysToDayKey(toDate, 1)}T00:00`
+        : `${toDate}T${endTime || "00:00"}`;
       if (
         new Date(awstLocalInputToIso(startLocal)) >=
         new Date(awstLocalInputToIso(endLocal))
@@ -116,6 +160,10 @@ export function AvailabilityManager({ blocks }: { blocks: AvailabilityBlock[] })
 
       {blocks.map((b) => {
         const k = b.kind as AvailabilityKind;
+        const allDayBlock = isAllDayBlock(b);
+        const lastDay = allDayBlock
+          ? awstLocalInputToIso(`${addDaysToDayKey(awstDayKey(b.end_at), -1)}T00:00`)
+          : b.end_at;
         return (
           <div key={b.id} className="flex items-start gap-2 rounded-lg border p-3">
             <div className="min-w-0 flex-1">
@@ -130,10 +178,22 @@ export function AvailabilityManager({ blocks }: { blocks: AvailabilityBlock[] })
                 </span>
               </div>
               <p className="mt-1 text-sm">
-                {formatAwstDate(b.start_at)} {formatAwstTime(b.start_at)} –{" "}
-                {formatAwstDate(b.end_at) === formatAwstDate(b.start_at)
-                  ? formatAwstTime(b.end_at)
-                  : `${formatAwstDate(b.end_at)} ${formatAwstTime(b.end_at)}`}
+                {allDayBlock ? (
+                  formatAwstDate(lastDay) === formatAwstDate(b.start_at) ? (
+                    <>{formatAwstDate(b.start_at)} · All day</>
+                  ) : (
+                    <>
+                      {formatAwstDate(b.start_at)} – {formatAwstDate(lastDay)} · All day
+                    </>
+                  )
+                ) : (
+                  <>
+                    {formatAwstDate(b.start_at)} {formatAwstTime(b.start_at)} –{" "}
+                    {formatAwstDate(b.end_at) === formatAwstDate(b.start_at)
+                      ? formatAwstTime(b.end_at)
+                      : `${formatAwstDate(b.end_at)} ${formatAwstTime(b.end_at)}`}
+                  </>
+                )}
               </p>
               {b.note && <p className="text-xs text-muted-foreground">{b.note}</p>}
             </div>
@@ -178,24 +238,53 @@ export function AvailabilityManager({ blocks }: { blocks: AvailabilityBlock[] })
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="avs">From</Label>
+              <Label htmlFor="av-from">From</Label>
               <Input
-                id="avs"
-                type="datetime-local"
-                value={startLocal}
-                onChange={(e) => setStartLocal(e.target.value)}
+                id="av-from"
+                type="date"
+                value={fromDate}
+                onChange={(e) => onFromDateChange(e.target.value)}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ave">To</Label>
+              <Label htmlFor="av-to">To</Label>
               <Input
-                id="ave"
-                type="datetime-local"
-                value={endLocal}
-                onChange={(e) => setEndLocal(e.target.value)}
+                id="av-to"
+                type="date"
+                value={toDate}
+                min={fromDate || undefined}
+                onChange={(e) => setToDate(e.target.value)}
               />
             </div>
           </div>
+          <div className="flex items-center justify-between rounded-md border px-3 py-2">
+            <Label htmlFor="av-allday" className="cursor-pointer">
+              All day
+            </Label>
+            <Switch id="av-allday" checked={allDay} onCheckedChange={setAllDay} />
+          </div>
+          {!allDay && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="av-start">Start time</Label>
+                <Input
+                  id="av-start"
+                  type="time"
+                  value={startTime}
+                  onChange={(e) => setStartTime(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="av-end">End time</Label>
+                <Input
+                  id="av-end"
+                  type="time"
+                  value={endTime}
+                  onChange={(e) => setEndTime(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="avn">Note (optional)</Label>
             <Input
@@ -203,7 +292,7 @@ export function AvailabilityManager({ blocks }: { blocks: AvailabilityBlock[] })
               value={note}
               maxLength={200}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g. available after 4pm"
+              placeholder="e.g. away until midday"
             />
           </div>
           <div className="flex gap-2">

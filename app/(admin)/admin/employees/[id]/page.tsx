@@ -23,6 +23,7 @@ import { OnboardingChecklist } from "@/components/admin/employees/onboarding-che
 import { EditEmployeeForm } from "@/components/admin/employees/edit-employee-form";
 import { DeleteEmployeeButton } from "@/components/admin/employees/delete-employee-button";
 import { LicenceManager } from "@/components/admin/employees/licence-manager";
+import { AdminDocumentManager } from "@/components/admin/employees/admin-document-manager";
 import { RoleUpgradeControl } from "@/components/admin/employees/role-upgrade-control";
 import { AvatarUpload } from "@/components/profile/avatar-upload";
 import { setEmployeeAvatarUrl } from "@/app/(admin)/admin/employees/actions";
@@ -188,23 +189,12 @@ export default async function EmployeeDetailPage({
               <h2 className="text-sm font-semibold">Documents</h2>
               <FileText className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
-            <CardContent className="p-5 pt-0 text-sm">
-              {employee.documents.length ? (
-                <ul className="space-y-2">
-                  {employee.documents.map((d) => (
-                    <li key={d.id} className="flex justify-between gap-2">
-                      <span className="truncate">
-                        {d.original_filename ?? d.kind ?? "Document"}
-                      </span>
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        {formatDate(d.created_at)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-muted-foreground">No documents uploaded.</p>
-              )}
+            <CardContent className="p-5 pt-0">
+              <AdminDocumentManager
+                employeeId={employee.id}
+                documents={employee.documents}
+                canUpload={canDelete /* super_admin/admin — matches storage RLS */}
+              />
             </CardContent>
           </Card>
 

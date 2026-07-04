@@ -64,6 +64,9 @@ export default async function AdminLayout({
           initials={initials(user)}
           roleLabel={user.role ? ROLE_LABELS[user.role] : "—"}
           avatarUrl={user.avatarUrl}
+          surface="admin"
+          isAdmin={isAdminRole(user.role)}
+          hasCrewProfile={!!user.employeeId}
         />
       </header>
       <main className="p-4 md:p-6">

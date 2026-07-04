@@ -300,6 +300,7 @@ export function ScheduleBoard({
           employees={employees}
           fortnightHours={fortnightHours}
           holidays={holidays}
+          availability={availability}
           ctx={ctx}
           canManage={canManage}
           onOpenShift={setEditShift}

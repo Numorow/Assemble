@@ -7,30 +7,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { minutesToHm, workedMinutes } from "@/lib/time/duration";
+import { getCoords } from "@/lib/geo/coords";
 import { clockAction, type ClockActionKind } from "@/app/(employee)/app/actions";
 import type { ClockStatus } from "@/lib/constants/shifts";
 import type { ClockEntry } from "@/lib/queries/employee";
-
-/** Best-effort geolocation; resolves to {} if denied/unavailable/slow. */
-function getCoords(): Promise<{ lat?: number; lng?: number }> {
-  return new Promise((resolve) => {
-    if (typeof navigator === "undefined" || !navigator.geolocation)
-      return resolve({});
-    const done = (v: { lat?: number; lng?: number }) => resolve(v);
-    const t = setTimeout(() => done({}), 6000);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        clearTimeout(t);
-        done({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-      },
-      () => {
-        clearTimeout(t);
-        done({});
-      },
-      { enableHighAccuracy: true, timeout: 6000, maximumAge: 60000 },
-    );
-  });
-}
 
 export function ClockControls({
   shiftId,

@@ -35,5 +35,15 @@ export const TIMESHEET_STATUS_STYLES: Record<TimesheetStatus, string> = {
 /** Matches the timesheets UPDATE RLS (has_role([super_admin,admin,payroll])). */
 export const TIMESHEET_MANAGER_ROLES = ["super_admin", "admin", "payroll"] as const;
 
+/** Can manually create + amend timesheets (via SECURITY DEFINER RPCs — the
+ *  RPC enforces the same list). Schedulers get entry/correction powers but
+ *  NOT approval/export/lock, which stay with TIMESHEET_MANAGER_ROLES. */
+export const TIMESHEET_EDITOR_ROLES = [
+  "super_admin",
+  "admin",
+  "payroll",
+  "scheduler",
+] as const;
+
 /** Statuses an admin/payroll can still act on (not finalised). */
 export const TIMESHEET_FINAL_STATUSES: TimesheetStatus[] = ["exported", "locked"];

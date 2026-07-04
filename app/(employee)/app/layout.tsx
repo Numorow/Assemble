@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSessionUser, displayName, initials } from "@/lib/auth";
-import { ROLE_LABELS } from "@/lib/constants/roles";
+import { isAdminRole, ROLE_LABELS } from "@/lib/constants/roles";
 import {
   listMyNotifications,
   countUnreadNotifications,
@@ -43,6 +43,9 @@ export default async function EmployeeLayout({
             initials={initials(user)}
             roleLabel={user.role ? ROLE_LABELS[user.role] : "—"}
             avatarUrl={user.avatarUrl}
+            surface="employee"
+            isAdmin={isAdminRole(user.role)}
+            hasCrewProfile={!!user.employeeId}
           />
         </div>
       </header>
