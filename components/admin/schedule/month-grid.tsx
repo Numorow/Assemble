@@ -164,7 +164,9 @@ export function MonthGrid({
   // shows *why* someone shouldn't be dropped on a day, not just a warn dot.
   const unavailByCell = useMemo(() => {
     const m = new Map<string, Map<string, CellUnavailability>>();
-    for (const a of availability) {
+    // Stable order so multi-block days label deterministically (earliest first).
+    const sorted = [...availability].sort((a, b) => a.start_at.localeCompare(b.start_at));
+    for (const a of sorted) {
       const kind = a.kind as AvailabilityKind;
       if (kind !== "unavailable" && kind !== "leave") continue;
       const startMs = new Date(a.start_at).getTime();
@@ -187,11 +189,15 @@ export function MonthGrid({
         const dm = m.get(a.employee_id)!;
         const prev = dm.get(dayKey);
         const allDay = (prev?.allDay ?? false) || full;
+        // A full-day block dominates the label — and it must show the KIND of
+        // the block that actually spans the day (the first such block, given
+        // the sort), not whichever block happened to be processed last.
+        const fullKind = prev?.fullKind ?? (full ? kind : undefined);
         dm.set(dayKey, {
           allDay,
-          // a full-day block dominates; otherwise stack the partial windows
+          fullKind,
           label: allDay
-            ? AVAILABILITY_LABELS[kind]
+            ? AVAILABILITY_LABELS[(fullKind ?? kind) as AvailabilityKind]
             : prev
               ? `${prev.label}, ${label}`
               : label,

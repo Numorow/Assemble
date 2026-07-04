@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 export type CellUnavailability = {
   /** True when an unavailable/leave block covers the whole AWST day. */
   allDay: boolean;
+  /** Kind of the block that spans the full day (drives the all-day label). */
+  fullKind?: string;
   /** "Unavailable" / "On leave", or the time window(s) for partial days. */
   label: string;
   tooltip: string;
