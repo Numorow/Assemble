@@ -5,6 +5,7 @@ import {
   FileText,
   LayoutDashboard,
   LogOut,
+  Monitor,
   Settings,
   Smartphone,
   UserCircle,
@@ -105,6 +106,14 @@ export function UserMenu({
                 Audit
               </Link>
             </DropdownMenuItem>
+            {onAdminSurface && (
+              <DropdownMenuItem asChild>
+                <Link href="/admin/download" className="flex w-full items-center">
+                  <Monitor className="mr-2 h-4 w-4" />
+                  Desktop app
+                </Link>
+              </DropdownMenuItem>
+            )}
           </>
         )}
         <DropdownMenuSeparator />

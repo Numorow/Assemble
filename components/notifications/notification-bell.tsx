@@ -18,6 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useNotifications } from "@/lib/notifications/use-notifications";
 import { markNotificationsRead } from "@/app/(employee)/app/actions";
+import { DesktopNotificationBridge } from "@/components/notifications/desktop-notification-bridge";
 import type { AppNotification } from "@/lib/queries/employee";
 import type { Database } from "@/lib/database.types";
 
@@ -48,7 +49,7 @@ function timeAgo(iso: string): string {
   return `${d}d`;
 }
 
-function hrefFor(n: AppNotification, surface: "employee" | "admin"): string {
+export function hrefFor(n: AppNotification, surface: "employee" | "admin"): string {
   const data = (n.data ?? {}) as Record<string, string | undefined>;
   const isChat =
     n.type === "chat_message" ||
@@ -93,58 +94,61 @@ export function NotificationBell({
   };
 
   return (
-    <DropdownMenu open={open} onOpenChange={onOpenChange}>
-      <DropdownMenuTrigger className="relative grid h-9 w-9 place-items-center rounded-full outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
-        <Bell className="h-5 w-5" />
-        {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
-            {unread > 9 ? "9+" : unread}
-          </span>
-        )}
-        <span className="sr-only">Notifications</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80 p-0">
-        <div className="border-b px-3 py-2 text-sm font-semibold">Notifications</div>
-        {items.length === 0 ? (
-          <div className="px-3 py-8 text-center text-sm text-muted-foreground">
-            You&apos;re all caught up.
-          </div>
-        ) : (
-          <div className="max-h-96 overflow-y-auto">
-            {items.map((n) => {
-              const Icon = ICONS[n.type] ?? Bell;
-              return (
-                <Link
-                  key={n.id}
-                  href={hrefFor(n, surface)}
-                  onClick={() => setOpen(false)}
-                  className={cn(
-                    "flex gap-3 border-b px-3 py-2.5 transition-colors hover:bg-muted/50",
-                    !n.read_at && "bg-primary/5",
-                  )}
-                >
-                  <div className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md bg-muted">
-                    <Icon className="h-3.5 w-3.5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <p className="truncate text-sm font-medium">{n.title}</p>
-                      <span className="shrink-0 text-[11px] text-muted-foreground">
-                        {timeAgo(n.created_at)}
-                      </span>
-                    </div>
-                    {n.body && (
-                      <p className="line-clamp-2 text-xs text-muted-foreground">
-                        {n.body}
-                      </p>
+    <>
+      <DesktopNotificationBridge items={items} surface={surface} />
+      <DropdownMenu open={open} onOpenChange={onOpenChange}>
+        <DropdownMenuTrigger className="relative grid h-9 w-9 place-items-center rounded-full outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+          <Bell className="h-5 w-5" />
+          {unread > 0 && (
+            <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
+              {unread > 9 ? "9+" : unread}
+            </span>
+          )}
+          <span className="sr-only">Notifications</span>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-80 p-0">
+          <div className="border-b px-3 py-2 text-sm font-semibold">Notifications</div>
+          {items.length === 0 ? (
+            <div className="px-3 py-8 text-center text-sm text-muted-foreground">
+              You&apos;re all caught up.
+            </div>
+          ) : (
+            <div className="max-h-96 overflow-y-auto">
+              {items.map((n) => {
+                const Icon = ICONS[n.type] ?? Bell;
+                return (
+                  <Link
+                    key={n.id}
+                    href={hrefFor(n, surface)}
+                    onClick={() => setOpen(false)}
+                    className={cn(
+                      "flex gap-3 border-b px-3 py-2.5 transition-colors hover:bg-muted/50",
+                      !n.read_at && "bg-primary/5",
                     )}
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+                  >
+                    <div className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md bg-muted">
+                      <Icon className="h-3.5 w-3.5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <p className="truncate text-sm font-medium">{n.title}</p>
+                        <span className="shrink-0 text-[11px] text-muted-foreground">
+                          {timeAgo(n.created_at)}
+                        </span>
+                      </div>
+                      {n.body && (
+                        <p className="line-clamp-2 text-xs text-muted-foreground">
+                          {n.body}
+                        </p>
+                      )}
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   );
 }

@@ -1,0 +1,48 @@
+appId: com.kyronevents.assemble
+productName: Assemble
+directories:
+  output: release
+files:
+  - dist/**/*
+  - package.json
+
+mac:
+  category: public.app-category.business
+  icon: build/icon.icns
+  # zip target is required alongside dmg: electron-updater on macOS
+  # downloads the zip (Squirrel.Mac), not the dmg. The dmg is what humans
+  # download from the /admin/download page.
+  target:
+    - target: dmg
+      arch:
+        - universal
+    - target: zip
+      arch:
+        - universal
+  artifactName: Assemble-mac.${ext}
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: Assemble-win.exe
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+
+# Releases publish to a separate PUBLIC binaries-only repo, not the private
+# code repo (Numorow/kyronassemble): electron-updater can't poll a private
+# repo without shipping a GitHub token inside the app, and the download
+# page's direct links would 404 for anyone not logged into GitHub with repo
+# access. The public repo contains release artifacts only — never source.
+publish:
+  provider: github
+  owner: Numorow
+  repo: kyronassemble-releases

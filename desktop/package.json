@@ -1,0 +1,22 @@
+{
+  "name": "assemble-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Persistent desktop shell for Assemble admins",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "npm run build && electron .",
+    "dist": "npm run build && electron-builder"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "electron-icon-builder": "^2.0.1",
+    "typescript": "^5"
+  }
+}
