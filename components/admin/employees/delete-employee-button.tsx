@@ -17,6 +17,11 @@ export function DeleteEmployeeButton({
   const router = useRouter();
   const [pending, start] = useTransition();
 
+  const done = () => {
+    toast.success(`${name} deleted`);
+    router.push("/admin/employees");
+  };
+
   return (
     <Button
       variant="outline"
@@ -32,12 +37,24 @@ export function DeleteEmployeeButton({
           return;
         start(async () => {
           const res = await deleteEmployee(employeeId);
-          if (res?.error) {
-            toast.error(res.error);
-            return;
+          if (res?.ok) return done();
+          // Super admin hit the history block — offer a permanent force delete.
+          if (res?.canForce) {
+            if (
+              !window.confirm(
+                `${name} has work history (shifts / timesheets / clock records).\n\n` +
+                  `Permanently delete ${name}? Their pay and clock history is kept for the records but unlinked from them. This can't be undone.`,
+              )
+            )
+              return;
+            const forced = await deleteEmployee(employeeId, { force: true });
+            if (forced?.error) {
+              toast.error(forced.error);
+              return;
+            }
+            return done();
           }
-          toast.success(`${name} deleted`);
-          router.push("/admin/employees");
+          if (res?.error) toast.error(res.error);
         });
       }}
     >

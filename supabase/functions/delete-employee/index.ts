@@ -1,9 +1,15 @@
-// Hard-deletes an employee (admin-only, guarded). Deleting the auth user
-// cascades through profiles -> employees -> child rows (availability,
-// documents, employee_skills, licences, chat membership, notifications,
-// push subscriptions, role assignments). Refuses when the employee has any
-// shift / timesheet / clock history — those have ON DELETE NO ACTION FKs and
-// should be archived instead. Runs under the service role.
+// Hard-deletes an employee. Deleting the auth user cascades through profiles
+// -> employees -> child rows (availability, documents, employee_skills,
+// licences, chat membership, notifications, push subscriptions, role
+// assignments). Runs under the service role.
+//
+// - Normal delete (super_admin or admin): refuses when the employee has any
+//   shift / timesheet / clock history (ON DELETE NO ACTION FKs) — archive
+//   instead.
+// - Force delete (super_admin only, `force: true`): detaches that history +
+//   all actor/created-by references via the detach_user_for_deletion RPC
+//   (called with the caller's JWT so the lock-guard triggers permit it), then
+//   removes the login. The operational + audit records survive, unlinked.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const json = (body: unknown, status = 200) =>
@@ -32,19 +38,22 @@ Deno.serve(async (req) => {
 
   const admin = createClient(url, serviceKey);
 
-  // Authorise: super_admin or admin only (matches public.is_admin()).
+  // Authorise: super_admin or admin (matches public.is_admin()).
   const { data: roleRows } = await admin
     .from("role_assignments")
     .select("role")
     .eq("user_id", user.id);
-  const isAdmin = (roleRows ?? []).some(
-    (r: { role: string }) => r.role === "super_admin" || r.role === "admin",
-  );
+  const roles = (roleRows ?? []).map((r: { role: string }) => r.role);
+  const isAdmin = roles.includes("super_admin") || roles.includes("admin");
+  const isSuperAdmin = roles.includes("super_admin");
   if (!isAdmin) return json({ error: "Not authorised" }, 403);
 
   let employeeId: string | undefined;
+  let force = false;
   try {
-    ({ employeeId } = await req.json());
+    const body = await req.json();
+    employeeId = body.employeeId;
+    force = body.force === true;
   } catch {
     return json({ error: "Invalid JSON body" }, 400);
   }
@@ -58,7 +67,10 @@ Deno.serve(async (req) => {
   if (empErr) return json({ error: empErr.message }, 400);
   if (!emp) return json({ error: "Employee not found" }, 404);
 
-  // Defence in depth: never hard-delete crew with operational history.
+  // A super admin can't delete their own account.
+  if (force && emp.profile_id === user.id)
+    return json({ error: "You cannot delete your own account" }, 400);
+
   const [shiftsRes, timesheetsRes, clockRes] = await Promise.all([
     admin
       .from("shifts")
@@ -75,11 +87,40 @@ Deno.serve(async (req) => {
   ]);
   const history =
     (shiftsRes.count ?? 0) + (timesheetsRes.count ?? 0) + (clockRes.count ?? 0);
-  if (history > 0)
-    return json(
-      { error: "Employee has shift/timesheet/clock history — archive instead." },
-      400,
-    );
+
+  if (history > 0) {
+    if (!force)
+      return json(
+        { error: "Employee has shift/timesheet/clock history — archive instead." },
+        400,
+      );
+    if (!isSuperAdmin)
+      return json(
+        { error: "Only a super admin can permanently delete a user with history." },
+        403,
+      );
+    // Detach history + actor references in the caller's (super admin) context
+    // so guard_locked_shift / guard_locked_timesheet permit it.
+    const { error: detachErr } = await caller.rpc("detach_user_for_deletion", {
+      p_employee_id: employeeId,
+    });
+    if (detachErr) return json({ error: detachErr.message }, 400);
+  }
+
+  // Best-effort: remove the employee's uploaded files from the private
+  // documents bucket (the DB rows cascade, but storage objects don't).
+  try {
+    const { data: files } = await admin.storage
+      .from("documents")
+      .list(employeeId);
+    if (files && files.length) {
+      await admin.storage
+        .from("documents")
+        .remove(files.map((f: { name: string }) => `${employeeId}/${f.name}`));
+    }
+  } catch {
+    // non-fatal — orphaned files don't block the delete
+  }
 
   if (emp.profile_id) {
     // Cascades to profiles -> employees -> child rows.

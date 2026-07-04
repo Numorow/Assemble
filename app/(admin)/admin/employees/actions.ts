@@ -151,7 +151,8 @@ export async function updateEmployeeStatus(
  */
 export async function deleteEmployee(
   employeeId: string,
-): Promise<ActionResult> {
+  opts: { force?: boolean } = {},
+): Promise<ActionResult<{ canForce?: boolean }>> {
   const admin = await requireAdmin();
   if (!admin) return { error: "Not authorised" };
 
@@ -159,27 +160,39 @@ export async function deleteEmployee(
     return { error: "Invalid employee" };
   }
 
+  const force = opts.force === true;
+  const isSuperAdmin = admin.roles.includes("super_admin");
+  if (force && !isSuperAdmin)
+    return { error: "Only a super admin can permanently delete a user with history." };
+
   const supabase = await createClient();
-  const [shiftsRes, timesheetsRes, clockRes] = await Promise.all([
-    supabase
-      .from("shifts")
-      .select("id", { count: "exact", head: true })
-      .eq("assigned_employee_id", employeeId),
-    supabase
-      .from("timesheets")
-      .select("id", { count: "exact", head: true })
-      .eq("employee_id", employeeId),
-    supabase
-      .from("clock_entries")
-      .select("id", { count: "exact", head: true })
-      .eq("employee_id", employeeId),
-  ]);
-  const history =
-    (shiftsRes.count ?? 0) + (timesheetsRes.count ?? 0) + (clockRes.count ?? 0);
-  if (history > 0)
-    return {
-      error: `This employee has ${history} shift/timesheet/clock record(s). Archive them instead of deleting.`,
-    };
+  // A normal delete refuses anyone with operational history; a super admin can
+  // force it (the edge function then detaches that history).
+  if (!force) {
+    const [shiftsRes, timesheetsRes, clockRes] = await Promise.all([
+      supabase
+        .from("shifts")
+        .select("id", { count: "exact", head: true })
+        .eq("assigned_employee_id", employeeId),
+      supabase
+        .from("timesheets")
+        .select("id", { count: "exact", head: true })
+        .eq("employee_id", employeeId),
+      supabase
+        .from("clock_entries")
+        .select("id", { count: "exact", head: true })
+        .eq("employee_id", employeeId),
+    ]);
+    const history =
+      (shiftsRes.count ?? 0) + (timesheetsRes.count ?? 0) + (clockRes.count ?? 0);
+    if (history > 0)
+      return {
+        error: isSuperAdmin
+          ? `This person has ${history} shift/timesheet/clock record(s). Permanently deleting them keeps that history but unlinks it — this can't be undone.`
+          : `This employee has ${history} shift/timesheet/clock record(s). Archive them instead of deleting.`,
+        canForce: isSuperAdmin,
+      };
+  }
 
   const {
     data: { session },
@@ -196,7 +209,7 @@ export async function deleteEmployee(
           apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
           Authorization: `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({ employeeId }),
+        body: JSON.stringify({ employeeId, force }),
       },
     );
     const out = (await res.json().catch(() => ({}))) as { error?: string };
