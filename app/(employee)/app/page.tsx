@@ -30,6 +30,7 @@ import {
   ClockBadge,
 } from "@/components/admin/schedule/shift-status-badges";
 import { ShiftCard } from "@/components/employee/shift-card";
+import { InstallReminder } from "@/components/employee/install-reminder";
 import { ShiftResponse } from "@/components/employee/shift-response";
 import { ClockControls } from "@/components/employee/clock-controls";
 import { UnscheduledClockIn } from "@/components/employee/unscheduled-clock-in";
@@ -220,8 +221,8 @@ export default async function EmployeeHomePage() {
         </Card>
       </Link>
 
-      {/* Reminders */}
-      {(needsEmergency || needsAvailability || needsDocuments || needsLicences) && (
+      {/* Reminders — shown while onboarding; the install nudge self-hides once installed. */}
+      {onboarding && (
         <section className="space-y-2">
           {needsEmergency && (
             <ReminderLink
@@ -251,6 +252,7 @@ export default async function EmployeeHomePage() {
               href="/app/profile"
             />
           )}
+          <InstallReminder />
         </section>
       )}
     </div>
