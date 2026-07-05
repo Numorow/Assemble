@@ -1,0 +1,46 @@
+name: Desktop release (Windows)
+
+# Builds the Windows installer for the Assemble desktop app and publishes it
+# to the public releases repo (Numorow/kyronassemble-releases), alongside the
+# Mac .dmg/.zip that are built + notarized locally.
+#
+# Windows ships UNSIGNED for now (SmartScreen shows a one-time "unknown
+# publisher" warning users can click through) — no code-signing secrets are
+# needed here. Mac is not built in CI because its Developer ID cert lives on
+# the local machine; see desktop/electron-builder.yml.
+#
+# Trigger this manually from the Actions tab AFTER the matching version has
+# been published from the Mac build — electron-builder finds the existing
+# release for that version and adds the Windows assets to it.
+#
+# Required repo secret:
+#   RELEASES_TOKEN — a fine-grained PAT with Contents: Read and write on
+#   Numorow/kyronassemble-releases (the same token used locally as GH_TOKEN).
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and publish Windows installer
+        run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}

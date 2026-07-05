@@ -24,6 +24,9 @@ mac:
   gatekeeperAssess: false
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
+  # Uses the App Store Connect API key from the APPLE_API_KEY /
+  # APPLE_API_KEY_ID / APPLE_API_ISSUER env vars (see ~/.assemble-signing/env).
+  notarize: true
 
 win:
   icon: build/icon.ico
