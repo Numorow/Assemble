@@ -37,10 +37,13 @@ export default function InstallPosterPage() {
         className="flex h-[297mm] w-[210mm] flex-col items-center bg-white px-[18mm] py-[18mm] text-center shadow-xl [-webkit-print-color-adjust:exact] [print-color-adjust:exact] print:shadow-none"
         style={{ color: CHARCOAL }}
       >
-        {/* Brand lockup — the app icon tile doubles as "look for this icon". */}
+        {/* Brand lockup — the real app "A" mark (white, on a charcoal chip so it
+            reads on white) — matches the app logo + home-screen icon. */}
         <div className="flex flex-col items-center gap-4">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icon.svg" alt="" width={116} height={116} className="h-[116px] w-[116px]" />
+          <div className="grid h-[120px] w-[120px] place-items-center rounded-[26px] bg-[#1e1c1a]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/assemble-mark.png" alt="" width={78} height={80} className="h-20 w-auto" />
+          </div>
           <div className="text-2xl font-bold uppercase tracking-[0.4em]">Assemble</div>
         </div>
 
