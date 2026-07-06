@@ -49,3 +49,7 @@ publish:
   provider: github
   owner: Numorow
   repo: kyronassemble-releases
+  # Publish live (not as a draft) so /releases/latest resolves for the
+  # in-app auto-updater and the admin download page. Windows CI adds its
+  # asset to the same release later.
+  releaseType: release
