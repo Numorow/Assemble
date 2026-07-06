@@ -26,27 +26,32 @@ export default async function EmployeeLayout({
 
   return (
     <div className="mx-auto flex min-h-screen max-w-lg flex-col bg-background">
-      <header className="pt-safe sticky top-0 z-30 flex h-14 items-center justify-between border-b border-sidebar-border bg-sidebar px-4 text-sidebar-foreground">
-        <div className="flex items-center gap-2">
-          <Logo size="sm" />
-        </div>
-        <div className="flex items-center gap-1">
-          <NotificationBell
-            userId={user.id}
-            surface="employee"
-            initialItems={notifications}
-            initialUnread={unread}
-          />
-          <UserMenu
-            name={displayName(user)}
-            email={user.email}
-            initials={initials(user)}
-            roleLabel={user.role ? ROLE_LABELS[user.role] : "—"}
-            avatarUrl={user.avatarUrl}
-            surface="employee"
-            isAdmin={isAdminRole(user.role)}
-            hasCrewProfile={!!user.employeeId}
-          />
+      {/* pt-safe lives on the outer header so the notch inset is added ABOVE the
+          fixed-height row, not subtracted from it (which crushed the content
+          under the notch on installed phones). */}
+      <header className="pt-safe sticky top-0 z-30 border-b border-sidebar-border bg-sidebar text-sidebar-foreground">
+        <div className="flex h-14 items-center justify-between px-4">
+          <div className="flex items-center gap-2">
+            <Logo size="sm" />
+          </div>
+          <div className="flex items-center gap-1">
+            <NotificationBell
+              userId={user.id}
+              surface="employee"
+              initialItems={notifications}
+              initialUnread={unread}
+            />
+            <UserMenu
+              name={displayName(user)}
+              email={user.email}
+              initials={initials(user)}
+              roleLabel={user.role ? ROLE_LABELS[user.role] : "—"}
+              avatarUrl={user.avatarUrl}
+              surface="employee"
+              isAdmin={isAdminRole(user.role)}
+              hasCrewProfile={!!user.employeeId}
+            />
+          </div>
         </div>
       </header>
 

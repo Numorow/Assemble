@@ -97,7 +97,7 @@ export function NotificationBell({
     <>
       <DesktopNotificationBridge items={items} surface={surface} />
       <DropdownMenu open={open} onOpenChange={onOpenChange}>
-        <DropdownMenuTrigger className="relative grid h-9 w-9 place-items-center rounded-full outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+        <DropdownMenuTrigger className="relative grid h-10 w-10 place-items-center rounded-full outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
           <Bell className="h-5 w-5" />
           {unread > 0 && (
             <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
