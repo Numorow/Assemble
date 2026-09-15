@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Home,
   CalendarDays,
+  ListChecks,
   MessageSquare,
   Clock,
   User,
@@ -17,6 +18,7 @@ type NavItem = { href: string; label: string; icon: LucideIcon };
 const NAV: NavItem[] = [
   { href: "/app", label: "Home", icon: Home },
   { href: "/app/roster", label: "Roster", icon: CalendarDays },
+  { href: "/app/hitlists", label: "Hitlist", icon: ListChecks },
   { href: "/app/chat", label: "Chat", icon: MessageSquare },
   { href: "/app/timesheets", label: "Timesheets", icon: Clock },
   { href: "/app/profile", label: "Profile", icon: User },

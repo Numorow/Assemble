@@ -19,6 +19,7 @@ const ENTITY_LABELS: Record<string, string> = {
   employees: "Person",
   role_assignments: "Role",
   timesheets: "Timesheet",
+  hitlists: "Hitlist",
   auth: "Auth",
 };
 

@@ -16,7 +16,14 @@ export type HitlistSummary = {
   created_at: string;
   updated_at: string;
   closed_at: string | null;
-  event: { id: string; name: string; start_date: string | null; end_date: string | null } | null;
+  event: {
+    id: string;
+    name: string;
+    start_date: string | null;
+    end_date: string | null;
+    site_lead_id: string | null;
+    project_manager_id: string | null;
+  } | null;
   supervisor: { id: string; full_name: string | null; preferred_name: string | null } | null;
   open_count: number;
   total_count: number;
@@ -29,7 +36,7 @@ type SummaryRow = Omit<HitlistSummary, "open_count" | "total_count"> & {
 // hitlists has two FKs to profiles (supervisor_id, created_by) so the embed
 // must name the constraint, as lib/queries/events.ts does for events.
 const SUMMARY_SELECT =
-  "id, name, description, status, event_id, supervisor_id, created_by, created_at, updated_at, closed_at, event:events(id, name, start_date, end_date), supervisor:profiles!hitlists_supervisor_id_fkey(id, full_name, preferred_name), tasks:hitlist_tasks(id, completed_at)";
+  "id, name, description, status, event_id, supervisor_id, created_by, created_at, updated_at, closed_at, event:events(id, name, start_date, end_date, site_lead_id, project_manager_id), supervisor:profiles!hitlists_supervisor_id_fkey(id, full_name, preferred_name), tasks:hitlist_tasks(id, completed_at)";
 
 function summarise(row: SummaryRow): HitlistSummary {
   const { tasks, ...rest } = row;
@@ -97,6 +104,20 @@ export type HitlistTask = {
 };
 
 export type HitlistDetail = HitlistSummary & { tasks: HitlistTask[] };
+
+/** App-side mirror of can_manage_hitlist() for UI gating; RLS is authoritative. */
+export function userCanManageHitlist(
+  user: { id: string; roles: readonly string[] },
+  hitlist: Pick<HitlistSummary, "supervisor_id" | "created_by" | "event">,
+  managerRoles: readonly string[],
+): boolean {
+  if (user.roles.some((r) => managerRoles.includes(r))) return true;
+  if (hitlist.supervisor_id === user.id || hitlist.created_by === user.id) return true;
+  return (
+    !!hitlist.event &&
+    (hitlist.event.site_lead_id === user.id || hitlist.event.project_manager_id === user.id)
+  );
+}
 
 // hitlist_tasks has two FKs to profiles (completed_by, created_by).
 const TASK_SELECT =

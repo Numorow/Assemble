@@ -17,6 +17,7 @@ import {
   getMyEmployee,
 } from "@/lib/queries/employee";
 import { listMyRooms } from "@/lib/queries/chat";
+import { listHitlists } from "@/lib/queries/hitlists";
 import {
   isPastShift,
   isSameAwstDay,
@@ -34,6 +35,7 @@ import { InstallReminder } from "@/components/employee/install-reminder";
 import { ShiftResponse } from "@/components/employee/shift-response";
 import { ClockControls } from "@/components/employee/clock-controls";
 import { UnscheduledClockIn } from "@/components/employee/unscheduled-clock-in";
+import { HitlistCard } from "@/components/hitlists/hitlist-card";
 
 export const metadata = { title: "Home" };
 
@@ -57,7 +59,7 @@ export default async function EmployeeHomePage() {
   }
 
   const nowIso = new Date().toISOString();
-  const [all, rooms, availability, documents, licences, clockableEvents, employee] =
+  const [all, rooms, availability, documents, licences, clockableEvents, employee, hitlists] =
     await Promise.all([
       listMyShifts(user.employeeId),
       listMyRooms(user.id),
@@ -66,6 +68,7 @@ export default async function EmployeeHomePage() {
       listMyLicences(user.employeeId),
       listClockableEvents(),
       getMyEmployee(user.employeeId),
+      listHitlists({ status: "open" }),
     ]);
 
   const upcoming = all.filter((s) => !isPastShift(s, nowIso));
@@ -173,6 +176,21 @@ export default async function EmployeeHomePage() {
               shift={s}
               footer={<ShiftResponse shiftId={s.id} status={s.confirm_status} size="sm" />}
             />
+          ))}
+        </section>
+      )}
+
+      {/* Hitlists — open lists for the jobs this person is on */}
+      {hitlists.length > 0 && (
+        <section className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Hitlist</h2>
+            <Link href="/app/hitlists" className="text-xs text-muted-foreground hover:text-foreground">
+              View all
+            </Link>
+          </div>
+          {hitlists.slice(0, 3).map((h) => (
+            <HitlistCard key={h.id} hitlist={h} surface="employee" />
           ))}
         </section>
       )}

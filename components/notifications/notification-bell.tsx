@@ -8,6 +8,7 @@ import {
   MessageSquare,
   Clock,
   Megaphone,
+  ListChecks,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -36,6 +37,8 @@ const ICONS: Partial<Record<NotifType, LucideIcon>> = {
   direct_message: MessageSquare,
   mention: MessageSquare,
   announcement: Megaphone,
+  task_completed: ListChecks,
+  task_assigned: ListChecks,
 };
 
 function timeAgo(iso: string): string {
@@ -56,6 +59,11 @@ export function hrefFor(n: AppNotification, surface: "employee" | "admin"): stri
     n.type === "direct_message" ||
     n.type === "mention" ||
     n.type === "announcement";
+  const isTask = n.type === "task_completed" || n.type === "task_assigned";
+  if (isTask) {
+    const base = surface === "employee" ? "/app/hitlists" : "/admin/hitlists";
+    return data.hitlist_id ? `${base}/${data.hitlist_id}` : base;
+  }
   if (surface === "employee") {
     if (isChat) return data.room_id ? `/app/chat/${data.room_id}` : "/app/chat";
     if (n.type === "timesheet_approved") return "/app/timesheets";

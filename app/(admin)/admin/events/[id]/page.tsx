@@ -28,6 +28,9 @@ import { ChatRoom } from "@/components/chat/chat-room";
 import { EventRoster } from "@/components/admin/schedule/event-roster";
 import { getEventLabour } from "@/lib/queries/timesheets";
 import { EventLabourSummary } from "@/components/admin/events/event-labour";
+import { EventHitlists } from "@/components/hitlists/event-hitlists";
+import { listEventHitlists } from "@/lib/queries/hitlists";
+import { HITLIST_CREATOR_ROLES } from "@/lib/constants/hitlists";
 import { scheduledMinutes } from "@/lib/time/duration";
 
 export const metadata = { title: "Event" };
@@ -40,7 +43,7 @@ export default async function EventDetailPage({
   const event = await getEvent(params.id);
   if (!event) notFound();
 
-  const [staff, user, crew, messages, rosterShifts, scheduleEmployees, classifications, labour] =
+  const [staff, user, crew, messages, rosterShifts, scheduleEmployees, classifications, labour, hitlists] =
     await Promise.all([
       listStaffProfiles(),
       getSessionUser(),
@@ -50,6 +53,7 @@ export default async function EventDetailPage({
       listScheduleEmployees(),
       listClassifications(),
       getEventLabour(event.id),
+      listEventHitlists(event.id),
     ]);
 
   const scheduledTotal = rosterShifts.reduce(
@@ -67,6 +71,9 @@ export default async function EventDetailPage({
     (r) => r === "super_admin" || r === "admin",
   );
   const isMember = !!user && crew.some((c) => c.user_id === user.id);
+  const canCreateHitlist = !!user?.roles.some((r) =>
+    (HITLIST_CREATOR_ROLES as readonly string[]).includes(r),
+  );
   const sub = [event.client_name, event.venue_name].filter(Boolean).join(" · ");
 
   return (
@@ -110,6 +117,7 @@ export default async function EventDetailPage({
           <TabsTrigger value="roster">Roster ({rosterShifts.length})</TabsTrigger>
           <TabsTrigger value="crew">Crew ({crew.length})</TabsTrigger>
           <TabsTrigger value="labour">Labour</TabsTrigger>
+          <TabsTrigger value="hitlist">Hitlist ({hitlists.length})</TabsTrigger>
           <TabsTrigger value="chat">Site chat</TabsTrigger>
         </TabsList>
 
@@ -213,6 +221,15 @@ export default async function EventDetailPage({
 
         <TabsContent value="labour" className="mt-4">
           <EventLabourSummary scheduledMinutes={scheduledTotal} labour={labour} />
+        </TabsContent>
+
+        <TabsContent value="hitlist" className="mt-4">
+          <EventHitlists
+            hitlists={hitlists}
+            event={{ id: event.id, name: event.name, site_lead_id: event.site_lead_id }}
+            staff={staff}
+            canCreate={canCreateHitlist}
+          />
         </TabsContent>
 
         <TabsContent value="chat" className="mt-4">
