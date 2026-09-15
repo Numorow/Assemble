@@ -874,6 +874,205 @@ export type Database = {
           },
         ]
       }
+      hitlist_task_photos: {
+        Row: {
+          annotations: Json | null
+          caption: string | null
+          created_at: string
+          created_by: string | null
+          height: number | null
+          hitlist_id: string
+          id: string
+          original_path: string | null
+          storage_path: string
+          task_id: string
+          width: number | null
+        }
+        Insert: {
+          annotations?: Json | null
+          caption?: string | null
+          created_at?: string
+          created_by?: string | null
+          height?: number | null
+          hitlist_id: string
+          id?: string
+          original_path?: string | null
+          storage_path: string
+          task_id: string
+          width?: number | null
+        }
+        Update: {
+          annotations?: Json | null
+          caption?: string | null
+          created_at?: string
+          created_by?: string | null
+          height?: number | null
+          hitlist_id?: string
+          id?: string
+          original_path?: string | null
+          storage_path?: string
+          task_id?: string
+          width?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hitlist_task_photos_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hitlist_task_photos_hitlist_id_fkey"
+            columns: ["hitlist_id"]
+            isOneToOne: false
+            referencedRelation: "hitlists"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hitlist_task_photos_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "hitlist_tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hitlist_tasks: {
+        Row: {
+          assigned_employee_id: string | null
+          completed_at: string | null
+          completed_by: string | null
+          created_at: string
+          created_by: string | null
+          hitlist_id: string
+          id: string
+          is_priority: boolean
+          notes: string | null
+          position: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          assigned_employee_id?: string | null
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          hitlist_id: string
+          id?: string
+          is_priority?: boolean
+          notes?: string | null
+          position?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_employee_id?: string | null
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          hitlist_id?: string
+          id?: string
+          is_priority?: boolean
+          notes?: string | null
+          position?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hitlist_tasks_assigned_employee_id_fkey"
+            columns: ["assigned_employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hitlist_tasks_completed_by_fkey"
+            columns: ["completed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hitlist_tasks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hitlist_tasks_hitlist_id_fkey"
+            columns: ["hitlist_id"]
+            isOneToOne: false
+            referencedRelation: "hitlists"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hitlists: {
+        Row: {
+          closed_at: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          event_id: string | null
+          id: string
+          name: string
+          status: string
+          supervisor_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          closed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          event_id?: string | null
+          id?: string
+          name: string
+          status?: string
+          supervisor_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          closed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          event_id?: string | null
+          id?: string
+          name?: string
+          status?: string
+          supervisor_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hitlists_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hitlists_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "hitlists_supervisor_id_fkey"
+            columns: ["supervisor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       licence_types: {
         Row: {
           active: boolean
@@ -1576,6 +1775,9 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      can_access_hitlist: { Args: { p_hitlist_id: string }; Returns: boolean }
+      can_manage_hitlist: { Args: { p_hitlist_id: string }; Returns: boolean }
+      can_write_hitlist: { Args: { p_hitlist_id: string }; Returns: boolean }
       clock_action: {
         Args: {
           p_action: string
@@ -1798,6 +2000,7 @@ export type Database = {
         Args: { p_enabled: boolean; p_room_id: string }
         Returns: undefined
       }
+      try_uuid: { Args: { p: string }; Returns: string }
     }
     Enums: {
       chat_member_role: "owner" | "admin" | "member"
@@ -1830,6 +2033,8 @@ export type Database = {
         | "direct_message"
         | "announcement"
         | "mention"
+        | "task_completed"
+        | "task_assigned"
       pay_category:
         | "ordinary"
         | "saturday"
@@ -1881,12 +2086,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1910,11 +2115,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1935,11 +2140,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1960,11 +2165,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1977,11 +2182,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2025,6 +2230,8 @@ export const Constants = {
         "direct_message",
         "announcement",
         "mention",
+        "task_completed",
+        "task_assigned",
       ],
       pay_category: [
         "ordinary",
@@ -2069,4 +2276,3 @@ export const Constants = {
     },
   },
 } as const
-
