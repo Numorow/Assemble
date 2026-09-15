@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --import tsx --test lib/payroll/engine.test.ts lib/payroll/rates.test.ts lib/agent/tools/quote.test.ts"
+    "test": "node --import tsx --test lib/payroll/engine.test.ts lib/payroll/rates.test.ts lib/agent/tools/quote.test.ts lib/markup/shapes.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.110.0",

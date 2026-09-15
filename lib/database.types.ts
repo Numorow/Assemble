@@ -1963,6 +1963,16 @@ export type Database = {
           name: string
         }[]
       }
+      list_hitlist_assignees: {
+        Args: { p_hitlist_id: string }
+        Returns: {
+          avatar_url: string
+          employee_id: string
+          full_name: string
+          preferred_name: string
+          profile_id: string
+        }[]
+      }
       post_agent_message: {
         Args: { p_body: string; p_room_id: string; p_secret: string }
         Returns: string
