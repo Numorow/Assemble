@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { addTaskPhoto } from "@/lib/actions/hitlists";
 import { MAX_PHOTOS_PER_TASK, PHOTO_MAX_INPUT_BYTES } from "@/lib/constants/hitlists";
 import { compressImage, type CompressedImage } from "@/lib/images/compress";
-import type { HitlistTask } from "@/lib/queries/hitlists";
+import type { HitlistTask } from "@/lib/queries/hitlists-shared";
 import { PhotoMarkup, type MarkupResult } from "./photo-markup";
 import { photoPath, removePhotos, uploadPhoto } from "./photo-upload";
 

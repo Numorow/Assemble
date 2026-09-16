@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { HitlistAssignee } from "@/lib/queries/hitlists";
+import type { HitlistAssignee } from "@/lib/queries/hitlists-shared";
 import { personName } from "./names";
 
 /** "none" sentinel = unassigned, matching the schedule shift fields. */

@@ -2,7 +2,7 @@
 
 import { Camera, Check, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { HitlistTask } from "@/lib/queries/hitlists";
+import type { HitlistTask } from "@/lib/queries/hitlists-shared";
 import { formatWhen, personInitials, personName } from "./names";
 
 export function TaskRow({

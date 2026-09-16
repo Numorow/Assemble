@@ -1,5 +1,5 @@
 import { ListChecks } from "lucide-react";
-import type { HitlistSummary } from "@/lib/queries/hitlists";
+import type { HitlistSummary } from "@/lib/queries/hitlists-shared";
 import { HitlistCard } from "./hitlist-card";
 import { CreateHitlistDialog, type EventOption } from "./create-hitlist-dialog";
 import type { StaffOption } from "./hitlist-settings-sheet";

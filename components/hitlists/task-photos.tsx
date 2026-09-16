@@ -1,6 +1,6 @@
 "use client";
 
-import type { HitlistPhoto } from "@/lib/queries/hitlists";
+import type { HitlistPhoto } from "@/lib/queries/hitlists-shared";
 
 /** Thumbnail grid for a task. Capture, markup and the viewer are wired in
  *  photo-capture.tsx / photo-markup.tsx / photo-viewer.tsx. */

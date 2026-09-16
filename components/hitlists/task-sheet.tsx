@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { deleteTask, updateTask } from "@/lib/actions/hitlists";
-import type { HitlistAssignee, HitlistPhoto, HitlistTask } from "@/lib/queries/hitlists";
+import type { HitlistAssignee, HitlistPhoto, HitlistTask } from "@/lib/queries/hitlists-shared";
 import { TASK_NOTES_MAX, TASK_TITLE_MAX } from "@/lib/constants/hitlists";
 import { AssigneeSelect } from "./assignee-select";
 import { TaskPhotoGrid } from "./task-photos";

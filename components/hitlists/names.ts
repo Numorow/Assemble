@@ -1,4 +1,4 @@
-import type { PersonName } from "@/lib/queries/hitlists";
+import type { PersonName } from "@/lib/queries/hitlists-shared";
 import { awstDayKey, formatAwstDate, formatAwstTime } from "@/lib/time/awst";
 
 export function personName(p: PersonName | null | undefined, fallback = "Someone"): string {

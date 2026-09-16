@@ -21,7 +21,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { deleteHitlist, updateHitlist } from "@/lib/actions/hitlists";
-import type { HitlistSummary } from "@/lib/queries/hitlists";
+import type { HitlistSummary } from "@/lib/queries/hitlists-shared";
 import { HITLIST_NAME_MAX } from "@/lib/constants/hitlists";
 import { personName } from "./names";
 

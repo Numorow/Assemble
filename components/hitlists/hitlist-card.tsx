@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CalendarRange, ChevronRight, UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import type { HitlistSummary } from "@/lib/queries/hitlists";
+import type { HitlistSummary } from "@/lib/queries/hitlists-shared";
 import { formatDate } from "@/lib/format";
 import { HitlistProgress } from "./hitlist-progress";
 import { hitlistHref, personName } from "./names";

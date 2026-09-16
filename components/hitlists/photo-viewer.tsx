@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { deleteTaskPhoto, updateTaskPhoto } from "@/lib/actions/hitlists";
 import { parseMarkup, type Markup } from "@/lib/markup/shapes";
-import type { HitlistPhoto, HitlistTask } from "@/lib/queries/hitlists";
+import type { HitlistPhoto, HitlistTask } from "@/lib/queries/hitlists-shared";
 import { PhotoMarkup, type MarkupResult } from "./photo-markup";
 import { downloadPhoto, photoPath, removePhotos, uploadPhoto } from "./photo-upload";
 import { formatWhen } from "./names";

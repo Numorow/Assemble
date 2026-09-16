@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/client";
 import { HITLIST_PHOTO_BUCKET } from "@/lib/constants/hitlists";
-import type { HitlistTask } from "@/lib/queries/hitlists";
+import type { HitlistTask } from "@/lib/queries/hitlists-shared";
 
 function newId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto

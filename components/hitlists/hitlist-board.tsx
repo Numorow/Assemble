@@ -24,7 +24,7 @@ import {
   type HitlistDetail,
   type HitlistSummary,
   type HitlistTask,
-} from "@/lib/queries/hitlists";
+} from "@/lib/queries/hitlists-shared";
 import { TASK_TITLE_MAX } from "@/lib/constants/hitlists";
 import { HitlistProgress } from "./hitlist-progress";
 import { HitlistSettingsSheet, type StaffOption } from "./hitlist-settings-sheet";
